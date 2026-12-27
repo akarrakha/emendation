@@ -60,6 +60,7 @@ class Camera:
         self.write_mode = False
         self.remount_authorized = False
         self.fast_upload = False
+        self.upload_max_bytes = 0
 
     def request(self, **request):
         a = self.args
@@ -109,6 +110,7 @@ class Camera:
             and upload["max_bytes"] >= 65536
             and upload.get("dest_scope") in ("/setting/zv*/", "/setting/zvm/")
         )
+        self.upload_max_bytes = upload["max_bytes"] if self.fast_upload else 0
         if any(self.shell("cat /version.txt") != expected for _ in range(2)):
             raise ValueError("Camera version mismatch")
         return expected
@@ -134,7 +136,8 @@ class Camera:
         return data
 
     def stage(self, path, data):
-        if self.fast_upload and path.startswith(DIR + "/") and 0 < len(data) <= 65536:
+        limit = self.upload_max_bytes or (65536 if self.fast_upload else 0)
+        if self.fast_upload and path.startswith(DIR + "/") and 0 < len(data) <= limit:
             a = self.args
             with tempfile.NamedTemporaryFile(prefix="zvm-upload-", suffix=".bin", delete=False) as tf:
                 tf.write(data)
@@ -157,6 +160,13 @@ class Camera:
             if reply.get("sha256") != sha(data):
                 raise RuntimeError(f"Staging verification failed: {path}")
             return
+        if path.startswith(DIR + "/") and len(data) > 0:
+            print(
+                f"Warning: falling back to slow shell upload for {path} "
+                f"({len(data)} bytes; fast_upload={self.fast_upload}, max_bytes={limit}). "
+                "Run `git pull` in zv-e10-toolkit to enable fast /setting/zv*/ upload.",
+                file=sys.stderr,
+            )
         encoded = base64.b64encode(gzip.compress(data, mtime=0)).decode("ascii")
         temporary = path + ".b64"
         self.shell(f"(set -C; : > {quote(temporary)})")

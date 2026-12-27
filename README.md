@@ -107,7 +107,7 @@ ZV-E10 与一代 A7C 使用相同的无线硬件，固件内同样自带原生 2
 首次修改相机前，建议先用 [zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit) 备份一次完整 eMMC（用户区与 B0/B1）并核对哈希；同一台相机只需备份一次，后续升级或安装其他插件直接复用，无需重复备份。
 
 1. **准备环境**：按 [CONTRIBUTING.md](CONTRIBUTING.md) 构建或准备预编译产物。macOS 用户如未安装开发工具，请先运行 `xcode-select --install`（提供 `git`）和 `brew install libusb`。
-2. **连接并检测**：使用 [zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit) 建立 `ready` 服务会话，先执行检测并保留原始备份：
+2. **连接并检测**：先确保本地 [zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit) 已 `git pull` 到最新 `main`（支持 `/setting/zv*/` 快速上传 `upload-file`，否则会退回慢速逐段写入），再建立 `ready` 服务会话，执行检测并保留原始备份：
    ```sh
    python -B tools/install.py detect --session-dir SESSION --toolkit-client CLIENT
    ```

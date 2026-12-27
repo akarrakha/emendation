@@ -107,7 +107,7 @@ The ZV-E10 shares the same wireless hardware as the original A7C and includes So
 Before modifying the camera for the first time, use [zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit) to make one full raw eMMC backup (user area and B0/B1) and verify the hashes. One backup per camera is enough—subsequent upgrades or other plugins can reuse it without backing up again.
 
 1. **Prepare host tools**: Build or verify the payload per [CONTRIBUTING.md](CONTRIBUTING.md). On macOS without developer tools, install `xcode-select --install` (provides `git`) and `brew install libusb` first.
-2. **Connect & detect**: Start a `ready` service session with [zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit) and run preflight detection (keep your original backups):
+2. **Connect & detect**: First `git pull` your local [zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit) to the latest `main` (required for fast `/setting/zv*/` `upload-file`; older builds fall back to slow shell chunking), then start a `ready` service session and run preflight detection (keep your original backups):
    ```sh
    python -B tools/install.py detect --session-dir SESSION --toolkit-client CLIENT
    ```
