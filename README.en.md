@@ -20,7 +20,8 @@
   <a href="#recent-updates">Recent updates</a> ·
   <a href="#getting-started">Getting started</a> ·
   <a href="#supported-firmware">Supported firmware</a> ·
-  <a href="docs/technical.zh-CN.md">Technical notes (Chinese)</a>
+  <a href="docs/technical.zh-CN.md">Technical notes (Chinese)</a> ·
+  <a href="docs/ftp-architecture.md">Native FTP Architecture</a>
 </p>
 
 ## Features

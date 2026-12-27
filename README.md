@@ -20,7 +20,8 @@
   <a href="#近期更新">近期更新</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="#支持固件">支持固件</a> ·
-  <a href="docs/technical.zh-CN.md">运行机制与旧版迁移</a>
+  <a href="docs/technical.zh-CN.md">运行机制与旧版迁移</a> ·
+  <a href="docs/ftp-architecture.zh-CN.md">原生 FTP 架构笔记</a>
 </p>
 
 ## 核心功能
