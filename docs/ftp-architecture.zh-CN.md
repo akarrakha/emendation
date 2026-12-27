@@ -52,23 +52,26 @@
 
 ```text
 im.elf (主进程，已加载 libzvm_preload.so)
-  ├─ 1. dlopen GOT 拦截 (0x000151dc)
+  ├─ 1. dlopen GOT 拦截 (0x000151dc，FW 2.02 / 2.03 逐字节一致)
   │     libInfraFtpClient.so   ──► /setting/zvm/ftp/libInfraFtpClient.so
   │     libInfraCertificate.so ──► /setting/zvm/ftp/libInfraCertificate.so
-  ├─ 2. libObj.so 延迟初始化 Hook (+0x36817c，FW 2.02 / 2.03 同偏移)
+  ├─ 2. DmmInfo 自动兜底 GOT Hook (libInfraFtpClient.so +0x276e8 / +0x27b90)
+  │     原厂 DMM 优先；若失败自动回退至匿名 mmap (1 MiB) 并在析构时 munmap，零修改供体库
+  ├─ 3. libObj.so 延迟初始化 Hook (+0x36817c，FW 2.02 / 2.03 同偏移)
   │     检查 ObjFtpClient +0x4c / +0x54，按需初始化 InfraFtpClient 与 InfraCertificate
-  └─ 3. CautionConfig / viewUnified2 菜单树接入
+  └─ 4. CautionConfig / viewUnified2 菜单树接入
         网络 Tab 1/2 (+0x00dbd954, rows +0x00c2fdfc) 接入 cmnViewSettingNodeRootFtpTransferFunc (+0x010ec178)
 ```
 
-### 关键地址与门禁摘要（FW 2.03）
+### 关键地址与门禁摘要（FW 2.02 & 2.03 全偏移通用）
 
 | 目标模块 | 偏移 / 地址（ELF VMA） | 用途与安全门禁 |
 | --- | --- | --- |
-| `/usr/bin/im.elf` | PLT `0x00009108` / GOT `0x000151dc` | 非 PIE 主进程；经 12 字节 PLT 与 `libdl-2.11.2.so + 0xbb0` 签名门禁后接管 `dlopen` GOT 槽，避免 lazy binding 冲突。 |
+| `/usr/bin/im.elf` | PLT `0x00009108` / GOT `0x000151dc` | 非 PIE 主进程（FW 2.02 与 2.03 逐字节一致）；经 12 字节 PLT 与 `libdl-2.11.2.so + 0xbb0`（2.02/2.03 逐字节一致）签名门禁后接管 `dlopen` GOT 槽，避免 lazy binding 冲突。 |
+| `libInfraFtpClient.so` | C1 `+0x0001b44e` / D1 `+0x0001b542`；GOT `+0x000276e8` / `+0x00027b90` | 经 12 字节函数入口签名校验后接管 4 字节对齐的 `.got.plt` 槽；原厂 DMM 成功时零干涉，失败时自动回退匿名 `mmap` 并在析构时 `munmap`，无需给供体库打磁盘补丁。 |
 | `libObj.so` | `+0x0036817c` | `ObjFtpClient` 初始化入口（FW 2.02 与 2.03 前 32 字节完全一致）；4 字节 `B.W` 跳板 + 纯 C 延迟初始化，不占用 code cave。 |
 | `viewUnified2.so` | Tab 3 页表 `+0x00c2db3c`（Page 1 `+0x00dbd954` / Page 2 `+0x00dbbf68`） | 网络 Tab 两页 6 项结构；纯内存将原厂「FTP 传输功能」挂载至网络菜单（同时保留后续扩为 3/3 页不替换原项的演进路径）。 |
-| `CautionConfig.so` | `+0x010ec178`（properties `+0x011fe860`） | 原厂 `cmnViewSettingNodeRootFtpTransferFunc` 根节点，复用于 `node_init_hook` 与 `children_hook` 事务回滚保护框架。 |
+| `CautionConfig.so` | `+0x010ec178`（properties `+0x011fe860`） | 原厂 `cmnViewSettingNodeRootFtpTransferFunc` 根节点（自带 35 国标题及「我的菜单」ID `0xc2`，无隐藏门控），复用 `node_init_hook` 与 `children_hook` 事务回滚保护框架。 |
 
 ### 与原有功能的协同
 - **5 GHz Wi-Fi（`wifi_5g=1`）**：原生 FTP 与已解锁的 5 GHz Wi-Fi 天然互补，可提供高速无线传图体验。
@@ -80,7 +83,8 @@ im.elf (主进程，已加载 libzvm_preload.so)
 
 - **ARM 仿真验证**：原型 `libzvm_preload.so`（0 relocation、0 `DT_NEEDED`）已在 Unicorn ARM 仿真环境中完成全链路验证，覆盖：
   1. `im.elf` `dlopen` GOT 重定向（目标双库重定向 + 其他库原样透传）；
-  2. `libObj.so + 0x36817c` 延迟初始化及跳板无缝返回；
-  3. 网络 Tab 菜单挂载以及与 `exposure=1`、`awb_lock=1` 的共存与原有 31 项回归测试。
+  2. `libInfraFtpClient.so` `DmmInfo` 失败自动回退匿名 `mmap` 与析构 `munmap`；
+  3. `libObj.so + 0x36817c` 延迟初始化及跳板无缝返回；
+  4. 网络 Tab 菜单挂载以及与 `exposure=1`、`awb_lock=1` 的共存与原有 31 项回归测试。
 - **版权与分发原则**：本仓库不收录、不分发任何索尼专有固件或 `.so` 二进制文件。后续工具链将采用本地提取与 SHA-256 校验机制，由用户自行从索尼官方公开升级包提取所需模块。
 - **参考致谢**：思路受社区针对 ZV-1 的原生 FTP 探索项目（`ZAKE-Z/sony-zv1-ftp-unlock`）启发，并结合 ZV-E10 的 `LD_PRELOAD` 纯内存架构进行了重新设计。

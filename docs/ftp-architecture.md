@@ -50,23 +50,26 @@ Leveraging the existing `/etc/ld.so.preload` architecture of `ZV-E10-Mods`, this
 
 ```text
 im.elf (main process, with libzvm_preload.so preloaded)
-  ├─ 1. dlopen GOT redirect (0x000151dc)
+  ├─ 1. dlopen GOT redirect (0x000151dc, byte-identical on FW 2.02 & 2.03)
   │     libInfraFtpClient.so   ──► /setting/zvm/ftp/libInfraFtpClient.so
   │     libInfraCertificate.so ──► /setting/zvm/ftp/libInfraCertificate.so
-  ├─ 2. libObj.so lazy-init hook (+0x36817c, identical offset on FW 2.02 & 2.03)
+  ├─ 2. DmmInfo fallback GOT hook (libInfraFtpClient.so +0x276e8 / +0x27b90)
+  │     Native DMM first; falls back to anonymous mmap (1 MiB) + munmap on failure with zero binary patches
+  ├─ 3. libObj.so lazy-init hook (+0x36817c, identical offset on FW 2.02 & 2.03)
   │     Inspects ObjFtpClient +0x4c / +0x54 and initializes InfraFtpClient & InfraCertificate on demand
-  └─ 3. CautionConfig / viewUnified2 menu integration
+  └─ 4. CautionConfig / viewUnified2 menu integration
         Mounts cmnViewSettingNodeRootFtpTransferFunc (+0x010ec178) into Network Tab 1/2 (+0x00dbd954)
 ```
 
-### Key Offsets & Byte Gates (FW 2.03)
+### Key Offsets & Byte Gates (Identical on FW 2.02 & 2.03)
 
 | Module | Offset / Address (ELF VMA) | Purpose & Gate |
 | --- | --- | --- |
-| `/usr/bin/im.elf` | PLT `0x00009108` / GOT `0x000151dc` | Non-PIE main binary; validates 12-byte PLT and `libdl-2.11.2.so + 0xbb0` signatures before replacing the `dlopen` GOT slot, avoiding lazy-binding hazards. |
+| `/usr/bin/im.elf` | PLT `0x00009108` / GOT `0x000151dc` | Non-PIE main binary (byte-identical on FW 2.02 & 2.03); validates 12-byte PLT and `libdl-2.11.2.so + 0xbb0` (byte-identical on 2.02 & 2.03) signatures before replacing the `dlopen` GOT slot, avoiding lazy-binding hazards. |
+| `libInfraFtpClient.so` | C1 `+0x0001b44e` / D1 `+0x0001b542`; GOT `+0x000276e8` / `+0x00027b90` | Validates 12-byte entry signatures and hooks the 4-byte-aligned `.got.plt` slots; zero interference when native DMM succeeds, automatic anonymous `mmap` + `munmap` fallback when DMM fails—keeping the donor binary 100% unmodified. |
 | `libObj.so` | `+0x0036817c` | `ObjFtpClient` init site (first 32 bytes identical on FW 2.02 and 2.03); 4-byte `B.W` trampoline + C lazy initializer without code caves. |
 | `viewUnified2.so` | Tab 3 page list `+0x00c2db3c` (Page 1 `+0x00dbd954` / Page 2 `+0x00dbbf68`) | Native two-page Network Tab layout; mounts native FTP Transfer Function in memory (with a clean path to expand to 3/3 pages without replacing existing items). |
-| `CautionConfig.so` | `+0x010ec178` (properties `+0x011fe860`) | Native `cmnViewSettingNodeRootFtpTransferFunc` root node integrated with the transactional `init_undo` rollback framework. |
+| `CautionConfig.so` | `+0x010ec178` (properties `+0x011fe860`) | Native `cmnViewSettingNodeRootFtpTransferFunc` root node (includes stock 35-language labels and My Menu ID `0xc2`, no hidden gate) integrated with the transactional `init_undo` rollback framework. |
 
 ### Synergy & Reversibility
 - **Pairs with 5 GHz Wi-Fi (`wifi_5g=1`)**: Combines native 5 GHz throughput with Sony's stock background FTP queue and playback transfer UI.
@@ -78,7 +81,8 @@ im.elf (main process, with libzvm_preload.so preloaded)
 
 - **ARM Emulation Coverage**: The freestanding prototype `libzvm_preload.so` (0 relocations, 0 `DT_NEEDED`) passes full Unicorn ARM emulation covering:
   1. `im.elf` `dlopen` GOT redirection for both modules and transparent passthrough for all other libraries;
-  2. `libObj.so + 0x36817c` lazy initialization and trampoline return;
-  3. Network Tab menu mounting, coexistence with `exposure=1` and `awb_lock=1`, and all 31 existing regression tests.
+  2. `libInfraFtpClient.so` `DmmInfo` automatic anonymous `mmap` fallback and `munmap` cleanup;
+  3. `libObj.so + 0x36817c` lazy initialization and trampoline return;
+  4. Network Tab menu mounting, coexistence with `exposure=1` and `awb_lock=1`, and all 31 existing regression tests.
 - **No Sony Binaries Redistributed**: This repository does not host or distribute any Sony firmware or `.so` files. Tooling will rely on local user-side extraction and SHA-256 verification from official Sony firmware packages.
 - **Acknowledgements**: Inspired by community native FTP research on the Sony ZV-1 (`ZAKE-Z/sony-zv1-ftp-unlock`), redesigned around the ZV-E10's zero-system-write `LD_PRELOAD` architecture.
