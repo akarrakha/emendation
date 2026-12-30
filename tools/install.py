@@ -18,7 +18,12 @@ from build import check_elf
 
 ROOT = Path(__file__).resolve().parents[1]
 DIR = "/setting/zvm"
+FTP_DIR = DIR + "/ftp"
 LIB = DIR + "/libzvm_preload.so"
+FTP_LIBS = {
+    "libInfraFtpClient.so": "2b5de6ce967d69564e9ee064f83a34e4f820cd42b8a09ae0e90ee20888e29a09",
+    "libInfraCertificate.so": "793c410bde5b406eb339f0a6c006029750b6dc01e270485c920ee391688a5fbd",
+}
 CFG = DIR + "/zvm.cfg"
 PRELOAD = "/etc/ld.so.preload"
 TARGET = "/usr/lib/CautionConfig.so"
@@ -299,7 +304,7 @@ def configure(data):
         if not line or line.startswith("#"):
             continue
         key, sep, value = line.partition("=")
-        maximum = {"mfnr": 1, "awb_lock": 1, "exposure": 1, "wifi_5g": 1, "wifi_b": 26, "wifi_c": 26, "lcd_cal": 1}.get(key)
+        maximum = {"mfnr": 1, "awb_lock": 1, "ftp": 1, "exposure": 1, "wifi_5g": 1, "wifi_b": 26, "wifi_c": 26, "lcd_cal": 1}.get(key)
         if not sep or maximum is None or key in pairs or not re.fullmatch(r"[0-9]+", value):
             raise ValueError(f"Invalid zvm.cfg entry: {key}")
         if not (0 if maximum == 1 else 1) <= int(value) <= maximum:
@@ -308,7 +313,20 @@ def configure(data):
     return data
 
 
-def install(camera, payload, config=None, baseline=None, version=FIRMWARE):
+def read_ftp_libs(directory):
+    loaded = {}
+    for name, expected in FTP_LIBS.items():
+        path = directory / name
+        if not path.is_file():
+            raise ValueError(f"Missing FTP library: {path}")
+        data = path.read_bytes()
+        if sha(data) != expected:
+            raise ValueError(f"Unexpected SHA-256 for {name}: {sha(data)}")
+        loaded[name] = data
+    return loaded
+
+
+def install(camera, payload, config=None, baseline=None, version=FIRMWARE, ftp_libs=None):
     if version not in RUNTIME_FILES_BY_FIRMWARE:
         raise ValueError(f"Unsupported firmware: {version}")
     if config is not None:
@@ -331,6 +349,11 @@ def install(camera, payload, config=None, baseline=None, version=FIRMWARE):
             publish(camera, CFG, configure(config if config is not None else DEFAULT_CONFIG), previous, token)
         else:
             configure(previous)
+        if ftp_libs:
+            camera.shell(f"busybox mkdir -p {FTP_DIR}")
+            for name, data in ftp_libs.items():
+                dest = f"{FTP_DIR}/{name}"
+                publish(camera, dest, data, camera.read(dest), token)
         publish(camera, LIB, payload, camera.read(LIB), token)
         publish(camera, PRELOAD, new_preload, preload, token)
 
@@ -399,6 +422,7 @@ def main():
     default_build = ROOT / "prebuilt" if (ROOT / "prebuilt" / "manifest.json").exists() else ROOT / "build"
     p.add_argument("--build", type=Path, default=default_build)
     p.add_argument("--config", type=Path)
+    p.add_argument("--ftp-libs-dir", type=Path, help="Directory with SHA-256-verified A7C 2.03 FTP libraries for /setting/zvm/ftp/")
     p.add_argument("--factory-backup", type=Path)
     p.add_argument("--legacy-helper", type=Path)
     p.add_argument("--confirm-legacy-restore", action="store_true")
@@ -417,7 +441,8 @@ def main():
         elif args.action == "install":
             if version not in FIRMWARES:
                 raise ValueError("The runtime build supports 2.02 and 2.03 only")
-            install(cam, read_payload(args.build), args.config.read_bytes() if args.config else None, baseline, version)
+            ftp_libs = read_ftp_libs(args.ftp_libs_dir) if args.ftp_libs_dir else None
+            install(cam, read_payload(args.build), args.config.read_bytes() if args.config else None, baseline, version, ftp_libs=ftp_libs)
         elif args.action == "uninstall":
             uninstall(cam)
         else:

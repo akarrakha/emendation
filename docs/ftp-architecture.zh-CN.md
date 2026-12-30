@@ -60,7 +60,8 @@ im.elf (主进程，已加载 libzvm_preload.so)
   ├─ 3. libObj.so 延迟初始化 Hook (+0x36817c，FW 2.02 / 2.03 同偏移)
   │     检查 ObjFtpClient +0x4c / +0x54，按需初始化 InfraFtpClient 与 InfraCertificate
   └─ 4. CautionConfig / viewUnified2 菜单树接入
-        网络 Tab 1/2 (+0x00dbd954, rows +0x00c2fdfc) 接入 cmnViewSettingNodeRootFtpTransferFunc (+0x010ec178)
+        网络 Tab 1/2 (rows +0x00c2dbbc) 第 3 行接入 cmnViewSettingNodeRootFtpTransferFunc (+0x010ec178)
+        原第 6 行 BluetoothSetting 顺移至 Tab 2/2 (rows +0x00c3092c) 第 1 行；FTP 3 子页通过 0x56 (A7C) 选用 2+3+3 纯 Wi-Fi 布局
 ```
 
 ### 关键地址与门禁摘要（FW 2.02 & 2.03 全偏移通用）
@@ -70,8 +71,8 @@ im.elf (主进程，已加载 libzvm_preload.so)
 | `/usr/bin/im.elf` | PLT `0x00009108` / GOT `0x000151dc` | 非 PIE 主进程（FW 2.02 与 2.03 逐字节一致）；经 12 字节 PLT 与 `libdl-2.11.2.so + 0xbb0`（2.02/2.03 逐字节一致）签名门禁后接管 `dlopen` GOT 槽，避免 lazy binding 冲突。 |
 | `libInfraFtpClient.so` | C1 `+0x0001b44e` / D1 `+0x0001b542`；GOT `+0x000276e8` / `+0x00027b90` | 经 12 字节函数入口签名校验后接管 4 字节对齐的 `.got.plt` 槽；原厂 DMM 成功时零干涉，失败时自动回退匿名 `mmap` 并在析构时 `munmap`，无需给供体库打磁盘补丁。 |
 | `libObj.so` | `+0x0036817c` | `ObjFtpClient` 初始化入口（FW 2.02 与 2.03 前 32 字节完全一致）；4 字节 `B.W` 跳板 + 纯 C 延迟初始化，不占用 code cave。 |
-| `viewUnified2.so` | Tab 3 页表 `+0x00c2db3c`（Page 1 `+0x00dbd954` / Page 2 `+0x00dbbf68`） | 网络 Tab 两页 6 项结构；纯内存将原厂「FTP 传输功能」挂载至网络菜单（同时保留后续扩为 3/3 页不替换原项的演进路径）。 |
-| `CautionConfig.so` | `+0x010ec178`（properties `+0x011fe860`） | 原厂 `cmnViewSettingNodeRootFtpTransferFunc` 根节点（自带 35 国标题及「我的菜单」ID `0xc2`，无隐藏门控），复用 `node_init_hook` 与 `children_hook` 事务回滚保护框架。 |
+| `viewUnified2.so` | Tab 3 页表（Page 1 rows `+0x00c2dbbc` / Page 2 rows `+0x00c3092c`） | 网络 Tab 两页 6 项结构；纯内存按 A7C 原厂顺序在第 1 页第 3 行插入「FTP 传输功能」，原「蓝牙设置」重挂至第 2 页第 1 行，零替换原厂项。 |
+| `CautionConfig.so` | `+0x010ec178`（properties `+0x011fe860`）；`FtpTransferFuncpage1/2/3`（`0xd76369` / `0xd7645d` / `0xd76539`） | 原厂 `cmnViewSettingNodeRootFtpTransferFunc` 根节点（自带 35 国标题及「我的菜单」ID `0xc2`）；通过 `Bkup_Read` GOT 拦截返回 `0x56` 选用 2+3+3 无有线网口纯净子页，并补齐回放/照相/电影自定义键的 `FTPExecution` 入口。 |
 
 ### 与原有功能的协同
 - **5 GHz Wi-Fi（`wifi_5g=1`）**：原生 FTP 与已解锁的 5 GHz Wi-Fi 天然互补，可提供高速无线传图体验。
@@ -79,12 +80,12 @@ im.elf (主进程，已加载 libzvm_preload.so)
 
 ---
 
-## 4. 离线验证与合规原则
+## 4. 实机与离线验证及合规原则
 
-- **ARM 仿真验证**：原型 `libzvm_preload.so`（0 relocation、0 `DT_NEEDED`）已在 Unicorn ARM 仿真环境中完成全链路验证，覆盖：
-  1. `im.elf` `dlopen` GOT 重定向（目标双库重定向 + 其他库原样透传）；
-  2. `libInfraFtpClient.so` `DmmInfo` 失败自动回退匿名 `mmap` 与析构 `munmap`；
-  3. `libObj.so + 0x36817c` 延迟初始化及跳板无缝返回；
-  4. 网络 Tab 菜单挂载以及与 `exposure=1`、`awb_lock=1` 的共存与原有 31 项回归测试。
-- **版权与分发原则**：本仓库不收录、不分发任何索尼专有固件或 `.so` 二进制文件。后续工具链将采用本地提取与 SHA-256 校验机制，由用户自行从索尼官方公开升级包提取所需模块。
+- **FW 2.03 实机验证通过**：已在第一代 Sony ZV-E10（FW 2.03，`30110_06.2026060501`）完成全流程实机验证：
+  1. 原厂 DMM 原生分配成功（未触发回退 `mmap`），Wi-Fi 正常连接 FTP 服务器；
+  2. 拍摄自动传输全尺寸 JPEG（约 4–5 MB/s）与回放自定义键一键传输 RAW（约 9.2 MB/s）均完整校验通过；
+  3. 网络菜单 1/2 & 2/2 顺序、2+3+3 纯净子菜单、回放左上角绿标与右上角白色 `FTP` 图标以及全部自定义键入口均已实机核验（FW 2.02 为离线仿真验证）。
+- **ARM 仿真验证**：`libzvm_preload.so`（0 relocation、0 `DT_NEEDED`）在 Unicorn ARM 环境中通过全部 5 项 FTP 链路测试、31 项既有回归测试以及全部自定义键 / Fn 菜单 6 行页规审计。
+- **版权与分发原则**：本仓库不收录、不分发任何索尼专有固件或 `.so` 二进制文件。用户通过 `tools/extract_ftp_libs.py` 从索尼官方公开升级包本地提取并完成 SHA-256 校验，再用 `tools/install.py --ftp-libs-dir` 侧载至 `/setting/zvm/ftp/`。
 - **参考致谢**：思路受社区针对 ZV-1 的原生 FTP 探索项目（`ZAKE-Z/sony-zv1-ftp-unlock`）启发，并结合 ZV-E10 的 `LD_PRELOAD` 纯内存架构进行了重新设计。

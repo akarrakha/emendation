@@ -11,18 +11,29 @@
 typedef i32 (*ReadFn)(u32, void *);
 typedef i32 (*InitFn)(struct Node *, struct Node **, i32, i32);
 typedef i32 (*ChildrenFn)(struct Node *, struct Node ***, i32 *);
+typedef void *(*DlopenFn)(const char *, i32);
+typedef i32 (*FtpObjInitFn)(void *);
+typedef i32 (*InfraVfn)(void *);
+typedef void *(*DmmCtorFn)(void *, u32, u32, u32);
+typedef void *(*DmmDtorFn)(void *);
 struct Module { u32 base, end; };
-struct Modules { struct Module caution, backup, caution_data; u32 view_base, view4_base; };
+struct Modules { struct Module caution, backup, caution_data, libdl, obj, ftp_lib; u32 view_base, view4_base; };
 
-static struct Config config = {0, 0, 2, 22, 0, 0};
+static struct Config config = {0, 0, 2, 22, 0, 0, 0};
 static InitFn native_init;
 static ReadFn native_read, native_caution_bkup;
+static DlopenFn native_dlopen;
+static FtpObjInitFn native_ftp_obj_init;
+static DmmCtorFn native_dmm_ctor;
+static DmmDtorFn native_dmm_dtor;
 static u32 caution_base, caution_end, caution_got_ready, wifi_ready, caution_bkup_done;
 static u32 min_done, lookup_done, wifi_done, exposure_lock;
+static u32 ftp_dlopen_done, ftp_obj_done, ftp_dmm_done, ftp_menu_done, ftp_menu_failed;
 static u32 menu_logged;
 static u32 view_base, view4_base;
 
 static struct Modules read_maps(void);
+static int pages_resident(u32 addr, u32 bytes);
 static i32 children_hook(struct Node *parent, struct Node ***children, i32 *count);
 
 /* Tab 1 is expanded to twelve pages with a new anonymous page table.  The
@@ -35,6 +46,13 @@ static struct Node page2;
 static u32 tab1_done, tab1_failed;
 static struct Node *tab1_waiting_for_depth;
 static struct Node *softskin2[2];
+static struct Node *net_page1_rows[6];
+static struct Node *net_page2_rows[6];
+static struct Node *still_left_groups[23];
+static struct Node *still_right_groups[23];
+static struct Node *still_down_groups[23];
+static struct Node *still_down_wb2_rows[2];
+static struct Node *movie_down_wb2_rows[2];
 static u32 awb_lock_done, awb_lock_failed, awb_lock_v2_done, my_menu_restore_done;
 
 struct ExposureRows {
@@ -214,7 +232,7 @@ static void register_minss_for_my_menu(struct Node *minss)
 
 enum MenuEvent {
     GATE_INIT_TREE, GATE_TAB1_PAGE, GATE_MINSS, GATE_SPOT, GATE_AEL, GATE_STD,
-    GATE_AWB_LOCK
+    GATE_AWB_LOCK, GATE_FTP
 };
 
 static int first_menu_event(enum MenuEvent event)
@@ -267,7 +285,7 @@ static int read_small(const char *path, char *buffer, u32 size)
 static int parse_config(const char *input, u32 size, struct Config *out)
 {
     u32 seen = 0;
-    struct Config parsed = {0, 0, 2, 22, 0, 0};
+    struct Config parsed = {0, 0, 2, 22, 0, 0, 0};
     while (size) {
         u32 n = 0;
         while (n < size && input[n] != '\n')
@@ -300,6 +318,8 @@ static int parse_config(const char *input, u32 size, struct Config *out)
                 bit = 32; parsed.mfnr = v;
             } else if (key == 8 && equal(input, "awb_lock", 8) && v < 2) {
                 bit = 64; parsed.awb_lock = v;
+            } else if (key == 3 && equal(input, "ftp", 3) && v < 2) {
+                bit = 128; parsed.ftp = v;
             } else if (key == 7 && equal(input, "lcd_cal", 7) && v < 2) {
                 bit = 16; /* Accept the legacy setting on upgrade. */
             } else {
@@ -351,6 +371,9 @@ static void map_line(char *line, u32 size, struct Modules *out)
     static const char backup[] = "/libbackup.so";
     static const char view[] = "/viewUnified2.so";
     static const char view4[] = "/viewUnified4.so";
+    static const char libdl[] = "/libdl-2.11.2.so";
+    static const char libobj[] = "/libObj.so";
+    static const char ftplib[] = "/libInfraFtpClient.so";
     if (size >= sizeof(caution)-1 && equal(line+size-(sizeof(caution)-1), caution, sizeof(caution)-1)) {
         if (equal(p, data, sizeof(data)-1))
             out->caution_data = (struct Module){base, end};
@@ -361,6 +384,12 @@ static void map_line(char *line, u32 size, struct Modules *out)
         return;
     if (size >= sizeof(backup)-1 && equal(line+size-(sizeof(backup)-1), backup, sizeof(backup)-1))
         out->backup = (struct Module){base, end};
+    if (size >= sizeof(libdl)-1 && equal(line+size-(sizeof(libdl)-1), libdl, sizeof(libdl)-1))
+        out->libdl = (struct Module){base, end};
+    if (size >= sizeof(libobj)-1 && equal(line+size-(sizeof(libobj)-1), libobj, sizeof(libobj)-1))
+        out->obj = (struct Module){base, end};
+    if (size >= sizeof(ftplib)-1 && equal(line+size-(sizeof(ftplib)-1), ftplib, sizeof(ftplib)-1))
+        out->ftp_lib = (struct Module){base, end};
     if (size >= sizeof(view)-1 && equal(line+size-(sizeof(view)-1), view, sizeof(view)-1))
         out->view_base = base;
     if (size >= sizeof(view4)-1 && equal(line+size-(sizeof(view4)-1), view4, sizeof(view4)-1))
@@ -708,31 +737,87 @@ static u8 custom_key_model(u32 lr_off)
 {
     if (config.awb_lock) {
         switch (lr_off) {
-        /* Still Custom Key WbColorProcessing1/2: stock tables with AWB Lock
-           that preserve ZV-E10's Soft Skin / Picture Profile / DRO Auto HDR. */
-        case 0xd4efa1u: case 0xd4f0cdu: /* C1 (CustomOne3) */
-        case 0xd18f61u: case 0xd1908du: /* Trash (CustomTwo1) */
-        case 0xd71421u: case 0xd71545u: /* Lens Focus Hold (FocusHoldButtonP4) */
+        /* Still Custom Key WbColorProcessing1/2: 6+3 / 6+2 OEM tables preserving
+           Soft Skin / Picture Profile / DRO Auto HDR with zero leaks. */
+        case 0xd4efa1u: case 0xd4f0cdu: /* Still C1 (CustomOne3) */
+        case 0xd18f61u: case 0xd1908du: /* Still Trash (CustomTwo1) */
+        case 0xd71421u: case 0xd71545u: /* Still Lens Focus Hold (FocusHoldButtonP4) */
             return 0x43;
-        case 0xcf2f8du: case 0xcf30d1u: /* Center (CenterButton1) */
-        case 0xd1f019u: case 0xd1f15du: /* Left (LeftButton1) */
+        case 0xcf2f8du: case 0xcf30d1u: /* Still Center (CenterButton1) */
+        case 0xd1f019u: case 0xd1f15du: /* Still Left (LeftButton1) */
             return 0x45;
-        case 0xd219cdu: case 0xd21b11u: /* Right (RightButton1) */
+        case 0xd219cdu: case 0xd21b11u: /* Still Right (RightButton1) */
             return 0x4d;
+        /* Still Down/REC & Movie Trash/Center/Left/Right/Down/LensHold WB1:
+           0x56 (A7C) selects clean 6-row tables with AWB Lock at row 3/4. */
+        case 0xd1ac0du: case 0xd1ad31u: /* Still Down WB1/2 (WB2 expanded to [PP, SS]) */
+        case 0xd4ce45u: case 0xd4cf1du: /* Still REC WB1/2 (WB1 trimmed 8->6) */
+        case 0xc9238du: /* Movie Trash WB1 (6 rows) */
+        case 0xc8fa09u: /* Movie Center WB1 (6 rows) */
+        case 0xc96879u: /* Movie Left WB1 (6 rows) */
+        case 0xc98459u: /* Movie Right WB1 (6 rows) */
+        case 0xc93671u: case 0xc93795u: /* Movie Down WB1/2 (WB2 expanded to [PP, SS]) */
+        case 0xcba125u: /* Movie Lens Focus Hold WB1 (6 rows) */
+            return 0x56;
+        /* Movie WB2: 0x30 gives exact clean 3-row [PE, PP, SS] or 2-row [PP, SS]
+           tables with zero leaks and zero dropped ZV-E10 Soft Skin. */
+        case 0xc924b1u: /* Movie Trash WB2 (3 rows) */
+        case 0xc8fb2du: /* Movie Center WB2 (3 rows) */
+        case 0xc96985u: /* Movie Left WB2 (2 rows) */
+        case 0xc98555u: /* Movie Right WB2 (2 rows) */
+        case 0xcba249u: /* Movie Lens Focus Hold WB2 (3 rows) */
+            return 0x30;
         }
     }
     if (config.exposure) {
         switch (lr_off) {
-        /* Still Custom Key Exposure1/2 + Still Fn Menu 1..12: stock tables
-           that add ISO AUTO Min. SS without dropping ZV-E10 items. */
-        case 0xd4d8c5u: case 0xd4d9f1u: /* C1 (CustomOne3) */
-        case 0xd17a09u: case 0xd17b3du: /* Trash (CustomTwo1) */
-        case 0xcf1a95u: case 0xcf1c01u: /* Center (CenterButton1) */
-        case 0xd6ff25u: case 0xd70051u: /* Lens Focus Hold (FocusHoldButtonP4) */
+        /* Still Custom Key Exposure1/2 + Still Fn Menu 1..12: OEM 6+3 / 5-row
+           tables that add ISO AUTO Min. SS without dropping ZV-E10 items. */
+        case 0xd4d8c5u: case 0xd4d9f1u: /* Still C1 (CustomOne3) */
+        case 0xd17a09u: case 0xd17b3du: /* Still Trash (CustomTwo1) */
+        case 0xcf1a95u: case 0xcf1c01u: /* Still Center (CenterButton1) */
+        case 0xd6ff25u: case 0xd70051u: /* Still Lens Focus Hold (FocusHoldButtonP4) */
         case 0xc1a6b1u: case 0xc1b4edu: case 0xc40ba9u: case 0xc41cd5u:
         case 0xc42cf9u: case 0xc43b35u: case 0xc473b5u: case 0xc481f1u:
         case 0xc4902du: case 0xc44971u: case 0xc4578du: case 0xc46591u:
             return 0x4c;
+        /* Still Left/Right/Down Exposure1/2 (6+1 OEM A7C split) & REC Exposure1/2
+           (REC Exposure1 trimmed 7->6, matching Exposure2's AELToggle). */
+        case 0xd1db15u: case 0xd1dc5du: /* Still Left Exposure1/2 */
+        case 0xd2056du: case 0xd206a1u: /* Still Right Exposure1/2 */
+        case 0xd19995u: case 0xd19aa1u: /* Still Down Exposure1/2 */
+        case 0xd4c781u: case 0xd4c859u: /* Still REC Exposure1/2 */
+            return 0x56;
+        }
+    }
+    if (config.ftp) {
+        switch (lr_off) {
+        /* FtpTransferFunc page 1/2/3 _getSubNode(): 0x56 (A7C) selects Wi-Fi-only
+           Type01 on all 3 pages (Page 1: 2 items [no Wired LAN], Page 2: 3 items,
+           Page 3: 3 items; zero duplicates, zero tooltip overlap). */
+        case 0xd76369u: /* FtpTransferFuncpage1::_getSubNode */
+        case 0xd7645du: /* FtpTransferpage2::_getSubNode */
+        case 0xd76539u: /* FtpTransferpage3::_getSubNode */
+        /* Playback / Still / Movie Custom Key FTPExecution (0 dropped ZV-E10 items). */
+        case 0xceb1cdu: /* Playback REC (CustomMovieButtonPB) */
+        case 0xd4ca09u: /* Still REC (CustomMovieButtonStill) */
+        case 0xc92f35u: /* Movie Down (DownButtonMovie1) */
+        case 0xc97df9u: /* Movie Right (RightButtonMovie1) */
+            return 0x56;
+        case 0xcbb749u: /* Playback Fn (FnButtonpage2) */
+        case 0xceb395u: /* Playback C1 (CustomOnePb) */
+        case 0xd4e38du: /* Still C1 (CustomOne3) */
+        case 0xd184c1u: /* Still Trash (CustomTwo1) */
+        case 0xcf2439u: /* Still Center (CenterButton1) */
+        case 0xd1e49du: /* Still Left (LeftButton1) */
+        case 0xd20e59u: /* Still Right (RightButton1) */
+        case 0xd1a1f1u: /* Still Down (DownButton1) */
+        case 0xd708f5u: /* Still Lens Focus Hold (FocusHoldButtonP4) */
+        case 0xc91f79u: /* Movie Trash (CustomTwoMovie1) */
+        case 0xc8f03du: /* Movie Center (CenterButtonMovie1) */
+        case 0xc9617du: /* Movie Left (LeftButtonMoviePage1) */
+        case 0xcb98a5u: /* Movie Lens Focus Hold (FocusHoldButtonMovie4) */
+            return 0x30;
         }
     }
     return 0;
@@ -758,14 +843,17 @@ static i32 caution_bkup_read_hook(u32 id, void *out)
 
 static void prepare_caution_bkup_got(void)
 {
-    if ((!config.awb_lock && !config.exposure) || !lookup_done ||
-        !__atomic_load_n(&caution_got_ready, __ATOMIC_ACQUIRE) ||
+    if ((!config.awb_lock && !config.exposure && !config.ftp) || !lookup_done ||
         __atomic_load_n(&caution_bkup_done, __ATOMIC_ACQUIRE))
         return;
     u32 cb = __atomic_load_n(&caution_base, __ATOMIC_ACQUIRE);
     u32 ce = __atomic_load_n(&caution_end, __ATOMIC_ACQUIRE);
     if (!cb || !ce)
         return;
+    if (!__atomic_load_n(&caution_got_ready, __ATOMIC_ACQUIRE)) {
+        if (!pages_resident(cb + CAUTION_BKUP_READ_GOT, 4))
+            return;
+    }
     u32 *slot = (u32 *)(cb + CAUTION_BKUP_READ_GOT);
     u32 cur = __atomic_load_n(slot, __ATOMIC_ACQUIRE);
     u8 resident;
@@ -775,8 +863,31 @@ static void prepare_caution_bkup_got(void)
         return;
     __atomic_store_n(&native_caution_bkup, (ReadFn)cur, __ATOMIC_RELAXED);
     if (__atomic_compare_exchange_n(slot, &cur, (u32)&caution_bkup_read_hook, 0,
-                                    __ATOMIC_RELEASE, __ATOMIC_RELAXED))
+                                    __ATOMIC_RELEASE, __ATOMIC_RELAXED)) {
         __atomic_store_n(&caution_bkup_done, 1, __ATOMIC_RELEASE);
+        log_line("caution: Bkup_Read GOT hooked\n");
+    }
+}
+
+/* Force lazy PLT resolution of CautionConfig's Bkup_Read@GOT before hooking it,
+   so early cold-boot init of FtpTransferFuncpage1/2/3::_getSubNode never misses
+   the 0x56 Wi-Fi-only model override. */
+static void ensure_caution_bkup_hooked(void)
+{
+    if (!config.awb_lock && !config.exposure && !config.ftp)
+        return;
+    prepare_caution_bkup_got();
+    if (__atomic_load_n(&caution_bkup_done, __ATOMIC_ACQUIRE))
+        return;
+    u32 cb = __atomic_load_n(&caution_base, __ATOMIC_ACQUIRE);
+    if (!cb || !pages_resident(cb + CAUTION_BKUP_READ_GOT, 4))
+        return;
+    u32 cur = __atomic_load_n((u32 *)(cb + CAUTION_BKUP_READ_GOT), __ATOMIC_ACQUIRE);
+    if (cur && cur >= cb && cur < caution_end) {
+        u8 dummy = 0;
+        ((ReadFn)(cb + 0x00b75494u))(MODEL_ID_PROP, &dummy);
+        prepare_caution_bkup_got();
+    }
 }
 
 static i32 backup_read_hook(u32 id, void *out)
@@ -1242,6 +1353,333 @@ static int expand_softskin_page(struct Node *page)
     return 1;
 }
 
+static int str_eq(const char *a, const char *b)
+{
+    if (!a || !b)
+        return 0;
+    while (*a && *a == *b) {
+        a++;
+        b++;
+    }
+    return *a == *b;
+}
+
+#define ZVM_DMM_MAGIC 0x5A564D46u /* "ZVMF" */
+
+static void *ftp_dmm_ctor_hook(void *self, u32 unit_type, u32 size, u32 arg3)
+{
+    void *ret = native_dmm_ctor(self, unit_type, size, arg3);
+    u8 *b = (u8 *)self;
+    if (!b || b[0x58])
+        return ret; /* Native DMM succeeded; zero interference. */
+    u32 alloc_sz = (size >= PAGE_SIZE && size <= 0x400000u)
+        ? ((size + PAGE_SIZE - 1u) & ~(PAGE_SIZE - 1u))
+        : 0x100000u;
+    u32 buf = (u32)zvm_sys(192, 0, alloc_sz, RW, MAP_PRIVATE_ANON, -1, 0);
+    if (buf >= 0xfffff001u) {
+        log_line("ftp: DmmInfo fallback mmap failed\n");
+        return ret;
+    }
+    *(u32 *)(b + 0x00) = ZVM_DMM_MAGIC;
+    *(u32 *)(b + 0x28) = alloc_sz;
+    *(u32 *)(b + 0x30) = buf;      *(u32 *)(b + 0x34) = 0;
+    *(u32 *)(b + 0x38) = alloc_sz; *(u32 *)(b + 0x3c) = 0;
+    *(u32 *)(b + 0x40) = buf;      *(u32 *)(b + 0x44) = 0;
+    *(u32 *)(b + 0x48) = buf;      *(u32 *)(b + 0x4c) = 0;
+    *(u32 *)(b + 0x50) = alloc_sz; *(u32 *)(b + 0x54) = 0;
+    b[0x58] = 1;
+    log_line("ftp: DmmInfo fallback mmap ok\n");
+    return ret;
+}
+
+static void *ftp_dmm_dtor_hook(void *self)
+{
+    u8 *b = (u8 *)self;
+    if (b && *(u32 *)(b + 0x00) == ZVM_DMM_MAGIC) {
+        u32 buf = *(u32 *)(b + 0x30);
+        u32 sz = *(u32 *)(b + 0x28);
+        b[0x58] = 0;
+        *(u32 *)(b + 0x00) = 0;
+        if (buf && sz)
+            CALL(91, buf, sz, 0);
+        return self;
+    }
+    return native_dmm_dtor(self);
+}
+
+static void prepare_ftp_dmm(void)
+{
+    if (!config.ftp || __atomic_load_n(&ftp_dmm_done, __ATOMIC_ACQUIRE))
+        return;
+    struct Modules m = read_maps();
+    if (!m.ftp_lib.base)
+        return;
+    static const u8 ctor_sig[] = {0xb0,0xb5,0x00,0x25,0x81,0x80,0x00,0xaf,0x4f,0xf0,0xff,0x31};
+    static const u8 dtor_sig[] = {0x98,0xb5,0x00,0x23,0x80,0xf8,0x58,0x30,0x00,0xaf,0x03,0x68};
+    if (!has_span(m.ftp_lib, FTP_DMM_CTOR_VA, sizeof(ctor_sig)) ||
+        !has_span(m.ftp_lib, FTP_DMM_DTOR_VA, sizeof(dtor_sig)) ||
+        !equal((void *)(m.ftp_lib.base + FTP_DMM_CTOR_VA), ctor_sig, sizeof(ctor_sig)) ||
+        !equal((void *)(m.ftp_lib.base + FTP_DMM_DTOR_VA), dtor_sig, sizeof(dtor_sig))) {
+        __atomic_store_n(&ftp_dmm_done, 1, __ATOMIC_RELEASE);
+        log_line("ftp: DmmInfo gate failed\n");
+        return;
+    }
+    native_dmm_ctor = (DmmCtorFn)(m.ftp_lib.base + FTP_DMM_CTOR_VA + 1);
+    native_dmm_dtor = (DmmDtorFn)(m.ftp_lib.base + FTP_DMM_DTOR_VA + 1);
+    __atomic_store_n((volatile u32 *)(m.ftp_lib.base + FTP_DMM_CTOR_GOT), (u32)&ftp_dmm_ctor_hook, __ATOMIC_RELEASE);
+    __atomic_store_n((volatile u32 *)(m.ftp_lib.base + FTP_DMM_DTOR_GOT), (u32)&ftp_dmm_dtor_hook, __ATOMIC_RELEASE);
+    __atomic_store_n(&ftp_dmm_done, 1, __ATOMIC_RELEASE);
+    log_line("ftp: DmmInfo fallback GOT hooked\n");
+}
+
+static void *ftp_dlopen_hook(const char *path, i32 flag)
+{
+    if (path) {
+        static const char ftp_bare[] = "libInfraFtpClient.so";
+        static const char ftp_usr[] = "/usr/lib/libInfraFtpClient.so";
+        static const char ftp_dst[] = "/setting/zvm/ftp/libInfraFtpClient.so";
+        static const char cert_bare[] = "libInfraCertificate.so";
+        static const char cert_usr[] = "/usr/lib/libInfraCertificate.so";
+        static const char cert_dst[] = "/setting/zvm/ftp/libInfraCertificate.so";
+        if (str_eq(path, ftp_bare) || str_eq(path, ftp_usr)) {
+            log_line("ftp: dlopen redirect libInfraFtpClient.so\n");
+            void *h = native_dlopen(ftp_dst, flag);
+            if (h)
+                prepare_ftp_dmm();
+            return h;
+        }
+        if (str_eq(path, cert_bare) || str_eq(path, cert_usr)) {
+            log_line("ftp: dlopen redirect libInfraCertificate.so\n");
+            return native_dlopen(cert_dst, flag);
+        }
+    }
+    return native_dlopen(path, flag);
+}
+
+static void prepare_ftp_dlopen(struct Module libdl)
+{
+    if (!config.ftp || __atomic_load_n(&ftp_dlopen_done, __ATOMIC_ACQUIRE))
+        return;
+    static const u8 dlopen_sig[] = {0x10,0xb5,0x0b,0x46,0x0b,0x4c,0x84,0xb0,0x7c,0x44,0x24,0x68};
+    static const u8 plt_sig[] = {0x00,0xc6,0x8f,0xe2,0x0c,0xca,0x8c,0xe2,0xcc,0xf0,0xbc,0xe5};
+    if (!has_span(libdl, LIBDL_DLOPEN_VA, sizeof(dlopen_sig)) ||
+        !equal((void *)(libdl.base + LIBDL_DLOPEN_VA), dlopen_sig, sizeof(dlopen_sig)) ||
+        !equal((void *)IM_DLOPEN_PLT_VA, plt_sig, sizeof(plt_sig))) {
+        __atomic_store_n(&ftp_dlopen_done, 1, __ATOMIC_RELEASE);
+        log_line("ftp: dlopen gate failed\n");
+        return;
+    }
+    native_dlopen = (DlopenFn)(libdl.base + LIBDL_DLOPEN_VA + 1);
+    volatile u32 *got = (volatile u32 *)IM_DLOPEN_GOT_VA;
+    __atomic_store_n(got, (u32)&ftp_dlopen_hook, __ATOMIC_RELEASE);
+    __atomic_store_n(&ftp_dlopen_done, 1, __ATOMIC_RELEASE);
+    log_line("ftp: im.elf dlopen GOT hooked\n");
+}
+
+static i32 ftp_ensure_infra(void *self)
+{
+    if ((u32)self < 0x1000u)
+        return 1;
+    u8 *base = (u8 *)self;
+    u32 *infra_ftp = *(u32 **)(base + 0x4cu);
+    u32 *infra_cert = *(u32 **)(base + 0x54u);
+    if (!infra_ftp || !infra_cert)
+        return 1;
+    /* ObjFtpClientInfraFtpClient: +0x2c = osal_dynamic_id handle, +0x28 = osal queue id */
+    if (infra_ftp[0x2cu / 4] && !infra_ftp[0x28u / 4]) {
+        u32 *vt = (u32 *)infra_ftp[0];
+        ((InfraVfn)vt[3])(infra_ftp); /* Exit stale handle */
+    }
+    if (!infra_ftp[0x28u / 4]) {
+        u32 *vt = (u32 *)infra_ftp[0];
+        i32 rc = ((InfraVfn)vt[2])(infra_ftp); /* Init */
+        if (rc)
+            goto fail;
+    }
+    /* ObjFtpClientInfraCertificate: +0x2c, +0x28, +0x40 */
+    if (infra_cert[0x2cu / 4] && (!infra_cert[0x28u / 4] || !infra_cert[0x40u / 4])) {
+        u32 *vt = (u32 *)infra_cert[0];
+        ((InfraVfn)vt[3])(infra_cert);
+    }
+    if (!infra_cert[0x28u / 4] && !infra_cert[0x40u / 4]) {
+        u32 *vt = (u32 *)infra_cert[0];
+        i32 rc = ((InfraVfn)vt[2])(infra_cert);
+        if (rc)
+            goto fail;
+    }
+    return 0;
+fail:
+    if (infra_cert && infra_cert[0x2cu / 4]) {
+        u32 *vt = (u32 *)infra_cert[0];
+        ((InfraVfn)vt[3])(infra_cert);
+    }
+    if (infra_ftp && infra_ftp[0x2cu / 4]) {
+        u32 *vt = (u32 *)infra_ftp[0];
+        ((InfraVfn)vt[3])(infra_ftp);
+    }
+    log_line("ftp: infra lazy init failed\n");
+    return 1;
+}
+
+static i32 ftp_obj_init_hook(void *self)
+{
+    (void)ftp_ensure_infra(self);
+    return native_ftp_obj_init(self);
+}
+
+static void prepare_ftp_obj(struct Module obj)
+{
+    if (!config.ftp || !obj.base || __atomic_load_n(&ftp_obj_done, __ATOMIC_ACQUIRE))
+        return;
+    static const u8 sig[] = {
+        0x2d,0xe9,0xf0,0x4f,0xa9,0xb0,0x45,0x4d,0x45,0x4b,0x02,0xaf,0x7d,0x44,0x83,0x46,
+    };
+    struct Hook h;
+    u32 site = obj.base + OBJ_FTP_LAZY_INIT_VA;
+    __atomic_store_n(&ftp_obj_done, 1, __ATOMIC_RELEASE);
+    if (!has_span(obj, OBJ_FTP_LAZY_INIT_VA, sizeof(sig)) ||
+        !equal((void *)site, sig, sizeof(sig)) ||
+        !stage_hook(&h, site, (u32)&ftp_obj_init_hook)) {
+        log_line("ftp: libObj lazy init gate failed\n");
+        return;
+    }
+    native_ftp_obj_init = (FtpObjInitFn)((h.island + 8) | 1);
+    if (!enable_hook(h)) {
+        log_line("ftp: libObj lazy init enable failed\n");
+        return;
+    }
+    log_line("ftp: libObj lazy init hooked\n");
+}
+
+static int net_page1_match(const struct Node *page)
+{
+    return view_base && page && page->count == 6 &&
+           (u32)page->children == view_base + TAB3_PAGE1_ROWS;
+}
+
+static int net_page2_match(const struct Node *page)
+{
+    return view_base && page && page->count == 5 &&
+           (u32)page->children == view_base + TAB3_PAGE2_ROWS;
+}
+
+static int net_tab_match(struct Node *node, struct Node **out_p1, struct Node **out_p2)
+{
+    struct Node *tab = 0;
+    if (!view_base || !node)
+        return 0;
+    if (node->count == 2 && node->children &&
+        net_page1_match(node->children[0]) && net_page2_match(node->children[1])) {
+        tab = node;
+    } else if (net_page1_match(node) || net_page2_match(node)) {
+        struct Node *p = node->parent;
+        if (p && p->count == 2 && p->children &&
+            net_page1_match(p->children[0]) && net_page2_match(p->children[1]))
+            tab = p;
+    }
+    if (!tab)
+        return 0;
+    *out_p1 = tab->children[0];
+    *out_p2 = tab->children[1];
+    return 1;
+}
+
+/* Arrange ZV-E10 Network Tab 1/2 & 2/2 in exact Sony OEM (A7C) order:
+   Page 1/2: SmartphoneConnect, SendToSmartphone, FtpTransferFunc, PCRemote, AirplaneMode, WiFiSetting
+   Page 2/2: BluetoothSetting, LocationInfoLink, BluetoothRemoteCtrl, EditDeviceName, IPSec, NetworkSettingsReset
+   Caller holds exposure_lock so init_undo is never shared concurrently. */
+static int rearrange_net_pages(struct Node *node)
+{
+    struct Node *p1 = 0, *p2 = 0;
+    if (!net_tab_match(node, &p1, &p2))
+        return 0;
+    if (ftp_menu_done)
+        return 1;
+    if (ftp_menu_failed)
+        return 0;
+    if (p1->depth < 1 || p1->depth >= 64 || p2->depth < 1 || p2->depth >= 64)
+        return 0;
+    struct Node *sm_conn = p1->children[0];
+    struct Node *sm_send = p1->children[1];
+    struct Node *pc_rem  = p1->children[2];
+    struct Node *air     = p1->children[3];
+    struct Node *wifi    = p1->children[4];
+    struct Node *bt      = p1->children[5];
+    struct Node *loc     = p2->children[0];
+    struct Node *rst     = p2->children[4];
+    if (!sm_conn || !same_node(sm_conn, (void *)(caution_base + NET_SMARTPHONE_CONN_NODE)) ||
+        !sm_send || !same_node(sm_send, (void *)(caution_base + NET_SEND_SMARTPHONE_NODE)) ||
+        !bt || !same_node(bt, (void *)(caution_base + NET_BT_SETTING_NODE)) ||
+        bt->parent != p1 ||
+        !loc || !same_node(loc, (void *)(caution_base + NET_LOC_LINK_NODE)) ||
+        !rst || !same_node(rst, (void *)(caution_base + NET_RESET_NODE)) ||
+        rst->parent != p2) {
+        log_gate(GATE_FTP, "net_tab", "row_links", p1);
+        ftp_menu_failed = 1;
+        return 0;
+    }
+    struct Node *ftp = (void *)(caution_base + FTP_FUNC_NODE);
+    if (!gate_node(ftp, BASE_VTABLE, FTP_FUNC_PROPERTIES, GATE_FTP, "ftp_func") ||
+        !ftp->children || ftp->count < 1 || ftp->count > 32) {
+        log_gate(GATE_FTP, "ftp_func", "children", ftp);
+        ftp_menu_failed = 1;
+        return 0;
+    }
+    ensure_caution_bkup_hooked();
+    save_init_node(p1);
+    save_init_node(p2);
+    if (!init_exposure_child(p1, ftp, 3, 3)) {
+        finish_menu_init(1);
+        log_gate(GATE_FTP, "ftp_func", "init", p1);
+        ftp_menu_failed = 1;
+        return 0;
+    }
+    if (!patch_my_menu_restore()) {
+        finish_menu_init(1);
+        log_gate(GATE_FTP, "ftp_func", "my_menu_restore", p1);
+        ftp_menu_failed = 1;
+        return 0;
+    }
+    finish_menu_init(0);
+
+    /* Build Page 1/2 (6 rows): insert FtpTransferFunc at index 2. */
+    net_page1_rows[0] = sm_conn;
+    net_page1_rows[1] = sm_send;
+    net_page1_rows[2] = ftp;
+    net_page1_rows[3] = pc_rem;
+    net_page1_rows[4] = air;
+    net_page1_rows[5] = wifi;
+    i32 order = 0;
+    for (i32 i = 0; i < 6; i++) {
+        struct Node *row = net_page1_rows[i];
+        row->serial = i + 1;
+        if (row == ftp || row->order > 0)
+            row->order = ++order;
+    }
+
+    /* Build Page 2/2 (6 rows): shift BluetoothSetting to index 0, re-parent to p2. */
+    net_page2_rows[0] = bt;
+    for (i32 i = 0; i < 5; i++)
+        net_page2_rows[i + 1] = p2->children[i];
+    bt->parent = p2;
+    bt->depth = p2->depth + 1;
+    order = 0;
+    for (i32 i = 0; i < 6; i++) {
+        struct Node *row = net_page2_rows[i];
+        row->serial = i + 1;
+        if (row->order > 0)
+            row->order = ++order;
+    }
+
+    p1->children = net_page1_rows;
+    p1->count = 6;
+    p2->children = net_page2_rows;
+    p2->count = 6;
+    ftp_menu_done = 1;
+    log_line("ftp: OEM Network Tab 1/2 row 3 -> FtpTransferFunc, BT -> 2/2 row 1\n");
+    return 1;
+}
+
 static void prepare_mfnr_view2(void)
 {
     if (!config.mfnr || !view_base || __atomic_load_n(&mfnr_v2_done, __ATOMIC_ACQUIRE))
@@ -1424,12 +1862,144 @@ out:
     __atomic_store_n(&mfnr_lock, 0, __ATOMIC_RELEASE);
 }
 
+static void expand_btn_exposure(struct Node *btn, struct Node **dst,
+                                u32 exp_off, u32 exp1_off, u32 exp2_off,
+                                u32 exp1_vt, u32 exp2_vt)
+{
+    if (btn->count != 22 || !btn->children)
+        return;
+    struct Node *exp  = (void *)(caution_base + exp_off);
+    struct Node *exp1 = (void *)(caution_base + exp1_off);
+    struct Node *exp2 = (void *)(caution_base + exp2_off);
+    if (!same_node(btn->children[4], exp) ||
+        (u32)exp1->vtable != caution_base + exp1_vt ||
+        (u32)exp2->vtable != caution_base + exp2_vt)
+        return;
+    for (i32 i = 0; i < 4; i++)
+        dst[i] = btn->children[i];
+    dst[4] = exp1;
+    dst[5] = exp2;
+    for (i32 i = 5; i < 22; i++)
+        dst[i + 1] = btn->children[i];
+    btn->children = dst;
+    btn->count = 23;
+}
+
+/* Normalize Custom Key group nodes before CmnViewSettingNode::init walks their
+   children: every page stays <=6 rows, zero foreign hardware leaks, zero dropped
+   ZV-E10 native items, and 100% OEM Sony A7C ordering. All mutations are idempotent. */
+static void fix_custom_key_node(struct Node *self)
+{
+    u32 cb = __atomic_load_n(&caution_base, __ATOMIC_ACQUIRE);
+    if (!cb || !self || !self->vtable || (u32)self->vtable <= cb)
+        return;
+    u32 vt = (u32)self->vtable - cb;
+    typedef void (*GetSubFn)(struct Node *);
+
+    if (config.exposure) {
+        switch (vt) {
+        case LEFT_BTN_VTABLE:
+            expand_btn_exposure(self, still_left_groups, LEFT_EXP_NODE,
+                                LEFT_EXP1_NODE, LEFT_EXP2_NODE,
+                                LEFT_EXP1_VTABLE, LEFT_EXP2_VTABLE);
+            return;
+        case RIGHT_BTN_VTABLE:
+            expand_btn_exposure(self, still_right_groups, RIGHT_EXP_NODE,
+                                RIGHT_EXP1_NODE, RIGHT_EXP2_NODE,
+                                RIGHT_EXP1_VTABLE, RIGHT_EXP2_VTABLE);
+            return;
+        case DOWN_BTN_VTABLE:
+            expand_btn_exposure(self, still_down_groups, DOWN_EXP_NODE,
+                                DOWN_EXP1_NODE, DOWN_EXP2_NODE,
+                                DOWN_EXP1_VTABLE, DOWN_EXP2_VTABLE);
+            return;
+        case LEFT_EXP1_VTABLE:
+            if (self->count != 6) ((GetSubFn)(cb + LEFT_EXP1_GETSUB + 1))(self);
+            return;
+        case LEFT_EXP2_VTABLE:
+            if (self->count != 1) ((GetSubFn)(cb + LEFT_EXP2_GETSUB + 1))(self);
+            return;
+        case RIGHT_EXP1_VTABLE:
+            if (self->count != 6) ((GetSubFn)(cb + RIGHT_EXP1_GETSUB + 1))(self);
+            return;
+        case RIGHT_EXP2_VTABLE:
+            if (self->count != 1) ((GetSubFn)(cb + RIGHT_EXP2_GETSUB + 1))(self);
+            return;
+        case DOWN_EXP1_VTABLE:
+            if (self->count != 6) ((GetSubFn)(cb + DOWN_EXP1_GETSUB + 1))(self);
+            return;
+        case DOWN_EXP2_VTABLE:
+            if (self->count != 1) ((GetSubFn)(cb + DOWN_EXP2_GETSUB + 1))(self);
+            return;
+        case REC_EXP1_VTABLE:
+            /* Row 7 (AELToggle) duplicates Exposure2 row 1; keep exact 6 rows. */
+            if (self->count == 7)
+                self->count = 6;
+            return;
+        }
+    }
+    if (config.awb_lock) {
+        switch (vt) {
+        case REC_WB1_VTABLE:
+            /* Rows 7-8 (PictureEffect/PictureProfile) duplicate WB2 rows 1-2. */
+            if (self->count == 8)
+                self->count = 6;
+            return;
+        case STILL_DOWN_WB2_VTABLE:
+            if (self->count == 1) {
+                struct Node *pp = (void *)(cb + STILL_DOWN_WB2_PP_NODE);
+                struct Node *ss = (void *)(cb + STILL_DOWN_WB2_SS_NODE);
+                if (pp->vtable && ss->vtable) {
+                    still_down_wb2_rows[0] = pp;
+                    still_down_wb2_rows[1] = ss;
+                    self->children = still_down_wb2_rows;
+                    self->count = 2;
+                }
+            }
+            return;
+        case MOVIE_DOWN_WB2_VTABLE:
+            if (self->count == 1) {
+                struct Node *pp = (void *)(cb + MOVIE_DOWN_WB2_PP_NODE);
+                struct Node *ss = (void *)(cb + MOVIE_DOWN_WB2_SS_NODE);
+                if (pp->vtable && ss->vtable) {
+                    movie_down_wb2_rows[0] = pp;
+                    movie_down_wb2_rows[1] = ss;
+                    self->children = movie_down_wb2_rows;
+                    self->count = 2;
+                }
+            }
+            return;
+        }
+    }
+    if (config.ftp) {
+        switch (vt) {
+        case STILL_C1_NET_VTABLE:
+        case STILL_TRASH_NET_VTABLE:
+        case STILL_CENTER_NET_VTABLE:
+        case STILL_LENS_NET_VTABLE:
+            /* Skip indices 0..2 (LCDBrightness, TCUBDispSwitch, RecordingMedia),
+               leaving exact [SmartphoneConnectionInfo, SendtoSmartphone, FTPExecution]. */
+            if (self->count == 6 && self->children) {
+                self->children += 3;
+                self->count = 3;
+            }
+            return;
+        case MOVIE_CENTER_NET_VTABLE:
+            /* Drop index 3 (legacy PlayMemories CtrlSmartphone). */
+            if (self->count == 4)
+                self->count = 3;
+            return;
+        }
+    }
+}
+
 static i32 node_init_hook(struct Node *self, struct Node **all, i32 count, i32 depth)
 {
     prepare_mfnr(self, 1);
-    prepare_caution_bkup_got();
-    if (!config.exposure && !config.awb_lock)
+    if (!config.exposure && !config.awb_lock && !config.ftp)
         return native_init(self, all, count, depth);
+    ensure_caution_bkup_hooked();
+    fix_custom_key_node(self);
     /* Native init supplies parent links, clones and all selection ordinals. */
     u32 unlocked = 0;
     if (__atomic_compare_exchange_n(&exposure_lock, &unlocked, 1, 0,
@@ -1462,6 +2032,19 @@ static i32 node_init_hook(struct Node *self, struct Node **all, i32 count, i32 d
                 return ready;
             }
         }
+        if (config.ftp && !ftp_menu_done && !ftp_menu_failed &&
+            (self->count == 2 || self->count == 5 || self->count == 6)) {
+            if (!view_base)
+                refresh_view();
+            struct Node *np1 = 0, *np2 = 0;
+            if (net_tab_match(self, &np1, &np2)) {
+                i32 ready = native_init(self, all, count, depth);
+                if (ready)
+                    rearrange_net_pages(self);
+                __atomic_store_n(&exposure_lock, 0, __ATOMIC_RELEASE);
+                return ready;
+            }
+        }
         __atomic_store_n(&exposure_lock, 0, __ATOMIC_RELEASE);
     }
     return native_init(self, all, count, depth);
@@ -1469,7 +2052,6 @@ static i32 node_init_hook(struct Node *self, struct Node **all, i32 count, i32 d
 
 static i32 children_hook(struct Node *parent, struct Node ***children, i32 *count)
 {
-    prepare_caution_bkup_got();
     u32 unlocked = 0;
     if (__atomic_compare_exchange_n(&exposure_lock, &unlocked, 1, 0,
                                     __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) {
@@ -1487,6 +2069,12 @@ static i32 children_hook(struct Node *parent, struct Node ***children, i32 *coun
             if (!view_base)
                 refresh_view();
             expand_softskin_page(parent);
+        }
+        if (config.ftp && !ftp_menu_done && !ftp_menu_failed &&
+            (parent->count == 2 || parent->count == 5 || parent->count == 6)) {
+            if (!view_base)
+                refresh_view();
+            rearrange_net_pages(parent);
         }
         __atomic_store_n(&exposure_lock, 0, __ATOMIC_RELEASE);
     }
@@ -1535,7 +2123,7 @@ static void try_install(struct Modules m)
         view_base = m.view_base;
     if (!view4_base && m.view4_base)
         view4_base = m.view4_base;
-    if ((config.exposure || config.mfnr || config.awb_lock) && !min_done && m.caution.base && node_pages_ready(m.caution.base)) {
+    if ((config.exposure || config.mfnr || config.awb_lock || config.ftp) && !min_done && m.caution.base && node_pages_ready(m.caution.base)) {
         static const u8 original[] = {0x2d,0xe9,0xf0,0x4f,0x87,0xb0,0x00,0xaf,0x99,0x46,0x00,0x23};
         struct Hook h;
         min_done = 1;
@@ -1566,11 +2154,15 @@ static void try_install(struct Modules m)
         prepare_mfnr_view2();
     if (config.awb_lock && view_base && !__atomic_load_n(&awb_lock_v2_done, __ATOMIC_ACQUIRE))
         prepare_awb_lock_view2();
+    if (config.ftp && m.libdl.base && !__atomic_load_n(&ftp_dlopen_done, __ATOMIC_ACQUIRE))
+        prepare_ftp_dlopen(m.libdl);
+    if (config.ftp && m.obj.base && !__atomic_load_n(&ftp_obj_done, __ATOMIC_ACQUIRE))
+        prepare_ftp_obj(m.obj);
     if (config.mfnr && view4_base && !__atomic_load_n(&mfnr_v4_done, __ATOMIC_ACQUIRE))
         prepare_mfnr_view4();
-    if ((config.exposure || config.awb_lock) && min_done && !lookup_done)
+    if ((config.exposure || config.awb_lock || config.ftp) && min_done && !lookup_done)
         prepare_lookup(m);
-    if ((config.exposure || config.awb_lock) && min_done && !__atomic_load_n(&caution_bkup_done, __ATOMIC_ACQUIRE)) {
+    if ((config.exposure || config.awb_lock || config.ftp) && min_done && !__atomic_load_n(&caution_bkup_done, __ATOMIC_ACQUIRE)) {
         if (m.caution.base == caution_base && m.caution_data.base == caution_base + 0xf97000u &&
             m.caution_data.end >= caution_base + CAUTION_BKUP_READ_GOT + 4)
             __atomic_store_n(&caution_got_ready, 1, __ATOMIC_RELEASE);
@@ -1594,6 +2186,9 @@ static int pending(void)
             !__atomic_load_n(&mfnr_v2_done, __ATOMIC_ACQUIRE))) ||
            (config.awb_lock && (!min_done || !lookup_done ||
             !__atomic_load_n(&awb_lock_v2_done, __ATOMIC_ACQUIRE))) ||
+           (config.ftp && (!min_done || !lookup_done ||
+            !__atomic_load_n(&ftp_dlopen_done, __ATOMIC_ACQUIRE) ||
+            !__atomic_load_n(&ftp_obj_done, __ATOMIC_ACQUIRE))) ||
            (config.exposure && !lookup_done) || (config.wifi_5g && !wifi_done);
 }
 

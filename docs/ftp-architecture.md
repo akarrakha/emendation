@@ -58,7 +58,8 @@ im.elf (main process, with libzvm_preload.so preloaded)
   ├─ 3. libObj.so lazy-init hook (+0x36817c, identical offset on FW 2.02 & 2.03)
   │     Inspects ObjFtpClient +0x4c / +0x54 and initializes InfraFtpClient & InfraCertificate on demand
   └─ 4. CautionConfig / viewUnified2 menu integration
-        Mounts cmnViewSettingNodeRootFtpTransferFunc (+0x010ec178) into Network Tab 1/2 (+0x00dbd954)
+        Inserts cmnViewSettingNodeRootFtpTransferFunc (+0x010ec178) at Network Tab 1/2 row 3 (rows +0x00c2dbbc),
+        re-parents BluetoothSetting to Tab 2/2 row 1 (rows +0x00c3092c), and selects 0x56 (A7C) Wi-Fi-only 2+3+3 subpages
 ```
 
 ### Key Offsets & Byte Gates (Identical on FW 2.02 & 2.03)
@@ -68,8 +69,8 @@ im.elf (main process, with libzvm_preload.so preloaded)
 | `/usr/bin/im.elf` | PLT `0x00009108` / GOT `0x000151dc` | Non-PIE main binary (byte-identical on FW 2.02 & 2.03); validates 12-byte PLT and `libdl-2.11.2.so + 0xbb0` (byte-identical on 2.02 & 2.03) signatures before replacing the `dlopen` GOT slot, avoiding lazy-binding hazards. |
 | `libInfraFtpClient.so` | C1 `+0x0001b44e` / D1 `+0x0001b542`; GOT `+0x000276e8` / `+0x00027b90` | Validates 12-byte entry signatures and hooks the 4-byte-aligned `.got.plt` slots; zero interference when native DMM succeeds, automatic anonymous `mmap` + `munmap` fallback when DMM fails—keeping the donor binary 100% unmodified. |
 | `libObj.so` | `+0x0036817c` | `ObjFtpClient` init site (first 32 bytes identical on FW 2.02 and 2.03); 4-byte `B.W` trampoline + C lazy initializer without code caves. |
-| `viewUnified2.so` | Tab 3 page list `+0x00c2db3c` (Page 1 `+0x00dbd954` / Page 2 `+0x00dbbf68`) | Native two-page Network Tab layout; mounts native FTP Transfer Function in memory (with a clean path to expand to 3/3 pages without replacing existing items). |
-| `CautionConfig.so` | `+0x010ec178` (properties `+0x011fe860`) | Native `cmnViewSettingNodeRootFtpTransferFunc` root node (includes stock 35-language labels and My Menu ID `0xc2`, no hidden gate) integrated with the transactional `init_undo` rollback framework. |
+| `viewUnified2.so` | Tab 3 row arrays (Page 1 `+0x00c2dbbc` / Page 2 `+0x00c3092c`) | Native two-page Network Tab layout; inserts FTP Transfer Function at Page 1/2 row 3 and shifts Bluetooth Settings to Page 2/2 row 1 in OEM A7C order with zero replaced stock items. |
+| `CautionConfig.so` | `+0x010ec178` (properties `+0x011fe860`); `FtpTransferFuncpage1/2/3` (`0xd76369` / `0xd7645d` / `0xd76539`) | Native `cmnViewSettingNodeRootFtpTransferFunc` root node (stock 35-language labels, My Menu ID `0xc2`); `Bkup_Read` GOT hook returns `0x56` for clean Wi-Fi-only 2+3+3 subpages and enables playback/still/movie Custom Key `FTPExecution` entries. |
 
 ### Synergy & Reversibility
 - **Pairs with 5 GHz Wi-Fi (`wifi_5g=1`)**: Combines native 5 GHz throughput with Sony's stock background FTP queue and playback transfer UI.
@@ -77,12 +78,12 @@ im.elf (main process, with libzvm_preload.so preloaded)
 
 ---
 
-## 4. Offline Verification & Distribution Policy
+## 4. Verification & Distribution Policy
 
-- **ARM Emulation Coverage**: The freestanding prototype `libzvm_preload.so` (0 relocations, 0 `DT_NEEDED`) passes full Unicorn ARM emulation covering:
-  1. `im.elf` `dlopen` GOT redirection for both modules and transparent passthrough for all other libraries;
-  2. `libInfraFtpClient.so` `DmmInfo` automatic anonymous `mmap` fallback and `munmap` cleanup;
-  3. `libObj.so + 0x36817c` lazy initialization and trampoline return;
-  4. Network Tab menu mounting, coexistence with `exposure=1` and `awb_lock=1`, and all 31 existing regression tests.
-- **No Sony Binaries Redistributed**: This repository does not host or distribute any Sony firmware or `.so` files. Tooling will rely on local user-side extraction and SHA-256 verification from official Sony firmware packages.
+- **Live Hardware Verification (FW 2.03)**: Verified end-to-end on a first-generation Sony ZV-E10 (`30110_06.2026060501`):
+  1. Native DMM succeeds directly (without triggering the anonymous `mmap` fallback), connecting over Wi-Fi to an FTP server;
+  2. Auto-transfer while shooting (full-size JPEG, ~4–5 MB/s) and playback Custom Key one-button RAW transfer (~9.2 MB/s) verified byte-intact;
+  3. OEM A7C Network Tab 1/2 & 2/2 ordering, clean 2+3+3 subpages, native playback status icons, and all Custom Key shortcuts verified on hardware (FW 2.02 has offline Unicorn verification).
+- **ARM Emulation Coverage**: The freestanding `libzvm_preload.so` (0 relocations, 0 `DT_NEEDED`) passes all 5 FTP emulation chains, all 31 existing regression tests, and exhaustive 6-row Custom Key / Fn Menu verification.
+- **No Sony Binaries Redistributed**: This repository does not host or distribute any Sony firmware or `.so` files. Use `tools/extract_ftp_libs.py` to extract and SHA-256-verify the two modules locally from Sony's public A7C 2.03 updater, then stage them via `tools/install.py --ftp-libs-dir`.
 - **Acknowledgements**: Inspired by community native FTP research on the Sony ZV-1 (`ZAKE-Z/sony-zv1-ftp-unlock`), redesigned around the ZV-E10's zero-system-write `LD_PRELOAD` architecture.

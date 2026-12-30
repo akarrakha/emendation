@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>Native feature unlocks for the first-generation Sony ZV-E10</strong><br>
-  Two-page Exposure menu · AWB Lock · MFNR · 5 GHz Wi-Fi · Runs in memory
+  Two-page Exposure menu · AWB Lock · Native FTP Transfer · MFNR · 5 GHz Wi-Fi · Runs in memory
 </p>
 
 <p align="center">
@@ -37,15 +37,23 @@ Sony’s firmware already contains the native exposure nodes used by the A6400 /
 - **Why it matters**: In **A / P mode with ISO AUTO**, set a floor shutter speed (`1/60`, `1/250`, `Faster / Standard / Slower`) to avoid motion blur. Spot Metering Point links spot metering to the focus point; AEL with Shutter and Exposure Standard expose the camera’s stock metering calibration controls.
 - **Native integration**: Uses Sony’s stock menu nodes, options, auto-exposure logic, settings persistence, and camera languages. No new UI resources are added.
 - **My Menu** can add items from both Exposure pages and restore a valid saved highlight.
-- **Custom Keys & Fn Menu**: Also restores Sony's native **ISO AUTO Min. SS** entry under the Exposure group in still Custom Keys (C1 / Delete / Center / Lens Focus Hold) and all 12 still Fn Menu slots.
+- **Custom Keys & Fn Menu**: Restores Sony's native **ISO AUTO Min. SS** in OEM order across all 8 still Custom Keys and all 12 still Fn Menu slots (Left/Right/Down split into OEM A7C Exposure 1/2 pages without dropping stock items).
 
 ### 🔒 Native AWB Lock
 
 Sony left the complete native AWB Lock stack in the ZV-E10 firmware with only the model feature flag disabled. Enabling `awb_lock=1` restores the full native workflow in memory:
 
 - **Main menu (Tab 1 Soft Skin page row 2, 10/12 or 9/11)**: Restores Sony's native **Shut. AWB Lock** (`Shut. Halfway Down / Cont. Shooting / Off`) with My Menu persistence.
-- **Custom Keys (Still)**: Restores native **AWB Lock Hold** and **AWB Lock Toggle** on C1 / Delete / Center / Lens Focus Hold (and **AWB Lock Toggle** on Left / Right), displaying the native `AWB-L` indicator on screen.
+- **Custom Keys (Still & Movie)**: Restores native **AWB Lock Hold / Toggle** in OEM order across all 8 still Custom Keys and 6 movie Custom Keys (Delete / Center / Left / Right / Down / Lens Focus Hold) while preserving **Soft Skin Effect** and **Picture Profile**, showing the native `AWB-L` indicator on screen.
 - **Zoom Lever integration**: Pairs natively with [ZV-E10-Custom-LUT](https://github.com/dino2048/ZV-E10-Custom-LUT) `v0.6.2+` (Zoom Lever Page 6, item 3: **AWB Lock Toggle**).
+
+### 📡 Native FTP Transfer
+
+Enabling `ftp=1` unlocks Sony's native FTP transfer feature in memory (pairing naturally with 5 GHz Wi-Fi) with zero system-partition writes:
+
+- **Why it matters**: Supports 9 FTP server profiles, **auto-transfer while shooting**, RAW / JPEG target selection, and **one-button single-image upload** from playback Custom Keys.
+- **Native integration**: Mounts into Network Tab 1/2 row 3 in OEM A7C order with clean Wi-Fi-only 2+3+3 subpages, My Menu support, playback/still/movie Custom Key entries, and native playback status icons.
+- **Setup & scope**: Requires extracting two vendor modules locally from Sony's public A7C 2.03 updater (no Sony binaries are bundled); see [Native FTP Architecture](docs/ftp-architecture.md) for steps and technical details. Live-verified on FW 2.03; FW 2.02 is offline-verified. ZV-E10's stock live-view layout does not include a shooting-screen FTP icon slot (background transfers and playback icons work normally).
 
 ### Multi Frame NR (MFNR)
 
@@ -63,6 +71,14 @@ The ZV-E10 shares the same wireless hardware as the original A7C and includes So
 - **Configurable region profiles**: Set `wifi_b` (hotspot) and `wifi_c` (router) in `zvm.cfg` (defaults `2 / 22`, verified for mainland China). Uninstalling restores stock behavior immediately.
 
 ## Recent updates
+
+**v0.4.0**
+
+- 📡 Added native **FTP Transfer (`ftp=1`, default off)** with zero system-partition writes: OEM A7C Network Tab layout with clean Wi-Fi-only 2+3+3 subpages, auto-transfer while shooting, one-button playback Custom Key upload, and full Custom Key shortcuts (live-verified on FW 2.03).
+- 🎛️ Normalized all Custom Key tables to strict OEM 6-row A7C ordering: split still Left/Right/Down Exposure into two pages, preserved **Soft Skin Effect** on Down WB Page 2, added AWB Lock & FTP on still REC and movie Left/Right/Down, and removed unrelated foreign-model items from Network groups.
+
+<details>
+<summary>Older releases (v0.2.1 – v0.3.5)</summary>
 
 **v0.3.5**
 
@@ -102,6 +118,8 @@ The ZV-E10 shares the same wireless hardware as the original A7C and includes So
 - 🛠️ Fixed a crash when opening My Menu → Add Item after expanding the Exposure menu. Valid saved selections are restored, and out-of-range selections return to a valid item.
 - 📋 The two-page Exposure layout can initialize on a later menu lookup once the menu nodes are ready.
 
+</details>
+
 ## Getting Started
 
 Before modifying the camera for the first time, use [zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit) to make one full raw eMMC backup (user area and B0/B1) and verify the hashes. One backup per camera is enough—subsequent upgrades or other plugins can reuse it without backing up again.
@@ -111,7 +129,7 @@ Before modifying the camera for the first time, use [zv-e10-toolkit](https://git
    ```sh
    python -B tools/install.py detect --session-dir SESSION --toolkit-client CLIENT
    ```
-3. **Configure & install**: Copy `zvm.cfg.example`, choose `exposure=1`, `awb_lock=1`, `mfnr=1`, or `wifi_5g=1` independently, and install using an owner-authorized writable session:
+3. **Configure & install**: Copy `zvm.cfg.example`, choose `exposure=1`, `awb_lock=1`, `ftp=1`, `mfnr=1`, or `wifi_5g=1` independently (when enabling `ftp=1`, extract the two A7C 2.03 libraries locally with `tools/extract_ftp_libs.py` and pass `--ftp-libs-dir`), and install using an owner-authorized writable session:
    ```sh
    python -B tools/install.py install --session-dir SESSION --toolkit-client CLIENT --config zvm.cfg
    ```
@@ -140,6 +158,7 @@ To revert cleanly to stock before switching to the in-memory plugin, run the sep
 ## References & Acknowledgements
 
 - [Shangjin-Xiao/zv1-minss-ftp-unlock-notes](https://github.com/Shangjin-Xiao/zv1-minss-ftp-unlock-notes): reference research on unlocking Sony’s native ISO AUTO Min. SS menu on the ZV-1.
+- [ZAKE-Z/sony-zv1-ftp-unlock](https://github.com/ZAKE-Z/sony-zv1-ftp-unlock): community ZV-1 native FTP unlock research that inspired our FTP investigation (redesigned here around ZV-E10 2.02/2.03's zero-system-write `LD_PRELOAD` and `/setting/` sideloading architecture).
 
 ## Documentation & License
 
