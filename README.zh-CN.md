@@ -1,6 +1,6 @@
 <h1 align="center">📸 ZV-E10 Mods</h1>
 
-<p align="center">中文 · <a href="README.en.md">English</a></p>
+<p align="center">中文 · <a href="README.zh-CN.md">English</a></p>
 
 <p align="center">
   <strong>第一代 Sony ZV-E10 原厂功能解锁插件</strong><br>
