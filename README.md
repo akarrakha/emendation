@@ -1,21 +1,25 @@
-<h1 align="center">📸 ZV-E10 Mods</h1>
+<div align="left">
+  <br>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/branding/logo.svg">
+    <img src="assets/branding/logo.svg" alt="Emendation" width="350">
+  </picture>
+  <br>
+  a fork of the amazing <a href="https://github.com/dino2048/ZV-E10-Mods">dino2048/ZV-E10-Mods</a> mod · cool? KISS OG ZV-E10 <strong>(not the mk.2!!)</strong> FW 2.03 mod
+  <br>
+  two-page Exposure menu · awb lock · native FTP transfer · MFNR · 5 ghz Wi-Fi · runs in memory
+  <br>
 
-<p align="center"><a href="README.zh-CN.md">中文</a> · English</p>
+> Please file Emendation bugs here first before going upstream!
 
-<p align="center">
-  <strong>Native feature unlocks for the first-generation Sony ZV-E10</strong><br>
-  Two-page Exposure menu · AWB Lock · Native FTP Transfer · MFNR · 5 GHz Wi-Fi · Runs in memory
-</p>
 
-<p align="center">
-  <img alt="Firmware 2.02 and 2.03" src="https://img.shields.io/badge/Firmware-2.02%20%7C%202.03-2563eb?style=flat-square">
-  <a href="https://github.com/dino2048/ZV-E10-Mods/releases"><img alt="GitHub Releases" src="https://img.shields.io/github/v/release/dino2048/ZV-E10-Mods?style=flat-square"></a>
-  <a href="LICENSE"><img alt="GPLv3" src="https://img.shields.io/badge/License-GPLv3-16a34a?style=flat-square"></a>
-  <a href="https://github.com/dino2048/ZV-E10-Mods/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/dino2048/ZV-E10-Mods?style=flat-square"></a>
-  <a href="https://github.com/dino2048/ZV-E10-Mods/issues"><img alt="GitHub Open Issues" src="https://img.shields.io/github/issues/dino2048/ZV-E10-Mods?style=flat-square"></a>
-</p>
 
-<p align="center">
+
+
+<p>
+  English · <a href="README.zh-CN.md">中文</a>
+  <br>
   <a href="#features">Features</a> ·
   <a href="#recent-updates">Recent updates</a> ·
   <a href="#getting-started">Getting started</a> ·
