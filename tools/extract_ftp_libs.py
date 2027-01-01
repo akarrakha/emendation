@@ -35,11 +35,12 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("exe", type=pathlib.Path, help="Path to official Sony Update_ILCE7CV203.exe")
     ap.add_argument("--out", type=pathlib.Path, required=True, help="Output directory for verified .so files")
+    default_fwtool_dir = pathlib.Path(__file__).resolve().parent / "fwtool.py"
     ap.add_argument(
         "--fwtool-dir",
         type=pathlib.Path,
-        required=True,
-        help="Directory containing fwtool.py (e.g. fwtool.py from ma1co/fwtool.py)",
+        default=default_fwtool_dir,
+        help="Directory containing fwtool.py (default: <script_dir>/fwtool.py)",
     )
     args = ap.parse_args()
 

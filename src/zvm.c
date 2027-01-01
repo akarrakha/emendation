@@ -398,7 +398,9 @@ static void map_line(char *line, u32 size, struct Modules *out)
 
 static struct Modules read_maps(void)
 {
-    struct Modules found = {0};
+    struct Modules found;
+    for (u32 i = 0; i < sizeof(found); i++)
+    ((u8 *)&found)[i] = 0;
     char buf[512], line[320];
     long fd = CALL(5, "/proc/self/maps", 0, 0);
     if (fd < 0)

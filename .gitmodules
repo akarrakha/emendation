@@ -4,3 +4,6 @@
 [submodule "toolkit"]
 	path = toolkit
 	url = https://github.com/akarrakha/zv-e10-toolkit
+[submodule "tools/fwtool.py"]
+	path = tools/fwtool.py
+	url = https://github.com/DavidBuchanan314/fwtool.py
