@@ -1,167 +1,167 @@
 <h1 align="center">📸 ZV-E10 Mods</h1>
 
-<p align="center">中文 · <a href="README.en.md">English</a></p>
+<p align="center"><a href="README.md">中文</a> · English</p>
 
 <p align="center">
-  <strong>第一代 Sony ZV-E10 原厂功能解锁插件</strong><br>
-  两页曝光菜单 · 白平衡锁定 · 原生 FTP 传输 · MFNR · 5 GHz Wi-Fi · 仅在运行内存中生效
+  <strong>Native feature unlocks for the first-generation Sony ZV-E10</strong><br>
+  Two-page Exposure menu · AWB Lock · Native FTP Transfer · MFNR · 5 GHz Wi-Fi · Runs in memory
 </p>
 
 <p align="center">
-  <img alt="支持固件 2.02 和 2.03" src="https://img.shields.io/badge/Firmware-2.02%20%7C%202.03-2563eb?style=flat-square">
+  <img alt="Firmware 2.02 and 2.03" src="https://img.shields.io/badge/Firmware-2.02%20%7C%202.03-2563eb?style=flat-square">
   <a href="https://github.com/dino2048/ZV-E10-Mods/releases"><img alt="GitHub Releases" src="https://img.shields.io/github/v/release/dino2048/ZV-E10-Mods?style=flat-square"></a>
   <a href="LICENSE"><img alt="GPLv3" src="https://img.shields.io/badge/License-GPLv3-16a34a?style=flat-square"></a>
-  <a href="https://github.com/dino2048/ZV-E10-Mods/stargazers"><img alt="GitHub 星标数" src="https://img.shields.io/github/stars/dino2048/ZV-E10-Mods?style=flat-square"></a>
-  <a href="https://github.com/dino2048/ZV-E10-Mods/issues"><img alt="GitHub 开放议题数" src="https://img.shields.io/github/issues/dino2048/ZV-E10-Mods?style=flat-square"></a>
+  <a href="https://github.com/dino2048/ZV-E10-Mods/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/dino2048/ZV-E10-Mods?style=flat-square"></a>
+  <a href="https://github.com/dino2048/ZV-E10-Mods/issues"><img alt="GitHub Open Issues" src="https://img.shields.io/github/issues/dino2048/ZV-E10-Mods?style=flat-square"></a>
 </p>
 
 <p align="center">
-  <a href="#核心功能">核心功能</a> ·
-  <a href="#近期更新">近期更新</a> ·
-  <a href="#快速开始">快速开始</a> ·
-  <a href="#支持固件">支持固件</a> ·
-  <a href="docs/technical.zh-CN.md">运行机制与旧版迁移</a> ·
-  <a href="docs/ftp-architecture.zh-CN.md">原生 FTP 架构笔记</a>
+  <a href="#features">Features</a> ·
+  <a href="#recent-updates">Recent updates</a> ·
+  <a href="#getting-started">Getting started</a> ·
+  <a href="#supported-firmware">Supported firmware</a> ·
+  <a href="docs/technical.zh-CN.md">Technical notes (Chinese)</a> ·
+  <a href="docs/ftp-architecture.md">Native FTP Architecture</a>
 </p>
 
-## 核心功能
+## Features
 
-### 🎛️ 原厂两页「曝光」菜单
+### 🎛️ Native two-page Exposure menu
 
-索尼固件中原本保留了 A6400 / A6600 / A7C 同款曝光节点，只是在 ZV-E10 的 11 页主菜单布局中被隐藏或省略。开启 `exposure=1` 后，插件还原原厂 **12 页**布局，并将曝光拆成两页：
+Sony’s firmware already contains the native exposure nodes used by the A6400 / A6600 / A7C, simply hidden or left out of the ZV-E10’s eleven-page Tab 1 layout. Enabling `exposure=1` restores the vendor’s **twelve-page** layout and fills two Exposure pages:
 
-- **6/12「曝光」（6 行）**：曝光补偿、ISO、**ISO AUTO 最小速度**、测光模式、多重测光时人脸优先、**点测光点**。
-- **7/12「曝光」（3 行）**：**曝光步级**、**带快门的 AEL**、**曝光标准调整**。
-- 原 7/11 闪光灯页自动后移为 **8/12**。
+- **6/12 Exposure (six rows)**: Exposure Compensation, ISO, **ISO AUTO Min. SS**, Metering Mode, Face Priority in Multi Metering, **Spot Metering Point**.
+- **7/12 Exposure (three rows)**: **Exposure Step**, **AEL with Shutter**, **Exposure Standard**.
+- The original Flash page moves from 7/11 to **8/12** automatically.
 
-- **实用场景**：在 **A 档 / P 档 + ISO AUTO** 下可设定最低快门速度（如 `1/60`、`1/250` 或「更快 / 标准 / 更慢」），避免室内人像、街拍或抓拍动态主体时糊片；点测光点可让点测区域跟随对焦点；带快门的 AEL 与曝光标准调整直接复用原厂测光校准控件。
-- **原生体验**：直接使用索尼原厂菜单节点、选项、自动曝光逻辑、设置保存和多语言界面，不新增 UI 资源。
-- **我的菜单**支持从两页曝光中添加条目，并恢复有效的光标位置。
-- **自定义键与 Fn 菜单**：照相全部 8 颗自定义键与 Fn 菜单全部 12 格的曝光分组均按原厂顺序补齐 **ISO AUTO 最小快门速度**（左/右/下键按 A7C 原厂拆为曝光 1/2 两页，完整保留原有选项）。
+- **Why it matters**: In **A / P mode with ISO AUTO**, set a floor shutter speed (`1/60`, `1/250`, `Faster / Standard / Slower`) to avoid motion blur. Spot Metering Point links spot metering to the focus point; AEL with Shutter and Exposure Standard expose the camera’s stock metering calibration controls.
+- **Native integration**: Uses Sony’s stock menu nodes, options, auto-exposure logic, settings persistence, and camera languages. No new UI resources are added.
+- **My Menu** can add items from both Exposure pages and restore a valid saved highlight.
+- **Custom Keys & Fn Menu**: Restores Sony's native **ISO AUTO Min. SS** in OEM order across all 8 still Custom Keys and all 12 still Fn Menu slots (Left/Right/Down split into OEM A7C Exposure 1/2 pages without dropping stock items).
 
-### 🔒 原厂白平衡锁定（AWB Lock）
+### 🔒 Native AWB Lock
 
-索尼在 ZV-E10 固件中完整保留了原厂白平衡锁定逻辑与界面，只是默认关闭了机型支持标志。开启 `awb_lock=1` 后，插件在内存中完整恢复原厂白平衡锁定功能：
+Sony left the complete native AWB Lock stack in the ZV-E10 firmware with only the model feature flag disabled. Enabling `awb_lock=1` restores the full native workflow in memory:
 
-- **主菜单（Tab 1 美肤页第 2 行，10/12 或 9/11）**：恢复原厂 **快门 AWB 锁定（Shut. AWB Lock）**，支持「快门半路向下 / 连拍 / 关」三项，并可添加到「我的菜单」。
-- **自定义键（照相 & 电影）**：照相全部 8 键与电影 6 键（删除键 / 中央键 / 左 / 右 / 下 / 镜头对焦保持键）均按原厂顺序恢复 **AWB 锁定保持 / 切换**，完整保留 **柔肤效果** 与 **图片配置文件**；触发时取景界面亮起原厂 `AWB-L` 图标。
-- **变焦拨杆联动**：搭配 [ZV-E10-Custom-LUT](https://github.com/dino2048/ZV-E10-Custom-LUT) `v0.6.2+` 时，可直接在变焦拨杆第 6 页第 3 项绑定原厂 **AWB 锁定切换**。
+- **Main menu (Tab 1 Soft Skin page row 2, 10/12 or 9/11)**: Restores Sony's native **Shut. AWB Lock** (`Shut. Halfway Down / Cont. Shooting / Off`) with My Menu persistence.
+- **Custom Keys (Still & Movie)**: Restores native **AWB Lock Hold / Toggle** in OEM order across all 8 still Custom Keys and 6 movie Custom Keys (Delete / Center / Left / Right / Down / Lens Focus Hold) while preserving **Soft Skin Effect** and **Picture Profile**, showing the native `AWB-L` indicator on screen.
+- **Zoom Lever integration**: Pairs natively with [ZV-E10-Custom-LUT](https://github.com/dino2048/ZV-E10-Custom-LUT) `v0.6.2+` (Zoom Lever Page 6, item 3: **AWB Lock Toggle**).
 
-### 📡 原生 FTP 传输
+### 📡 Native FTP Transfer
 
-开启 `ftp=1` 后，插件在内存中启用索尼原厂 FTP 传输功能（与 5 GHz Wi-Fi 天然互补），同样零修改系统分区：
+Enabling `ftp=1` unlocks Sony's native FTP transfer feature in memory (pairing naturally with 5 GHz Wi-Fi) with zero system-partition writes:
 
-- **实用场景**：支持 9 组 FTP 服务器配置、**拍摄时自动传图**、RAW / JPEG 传输目标选择，以及回放自定义键**一键传单张**，拍完照片可直接高速传回电脑或手机。
-- **原生体验**：按 A7C 原厂顺序接入网络菜单（1/2 第 3 行，无有线网口多余项，支持添加到「我的菜单」），补齐回放 3 键、照相 8 键与电影 6 键的自定义键入口；回放界面正常显示原厂传输状态图标。
-- **使用前提与说明**：需通过自带脚本从索尼官方 A7C 2.03 升级包本地提取两份原厂模块（本仓库不分发索尼固件文件），详细步骤与技术原理见[原生 FTP 架构笔记](docs/ftp-architecture.zh-CN.md)。FW 2.03 已实机验证通过，FW 2.02 为离线验证；ZV-E10 原厂取景界面未预留取景 FTP 图标位（不影响后台传输与回放状态显示）。
+- **Why it matters**: Supports 9 FTP server profiles, **auto-transfer while shooting**, RAW / JPEG target selection, and **one-button single-image upload** from playback Custom Keys.
+- **Native integration**: Mounts into Network Tab 1/2 row 3 in OEM A7C order with clean Wi-Fi-only 2+3+3 subpages, My Menu support, playback/still/movie Custom Key entries, and native playback status icons.
+- **Setup & scope**: Requires extracting two vendor modules locally from Sony's public A7C 2.03 updater (no Sony binaries are bundled); see [Native FTP Architecture](docs/ftp-architecture.md) for steps and technical details. Live-verified on FW 2.03; FW 2.02 is offline-verified. ZV-E10's stock live-view layout does not include a shooting-screen FTP icon slot (background transfers and playback icons work normally).
 
-### 多帧降噪（MFNR）
+### Multi Frame NR (MFNR)
 
-在 `/setting/zvm/zvm.cfg` 中设置 `mfnr=1`，冷启动后打开 ISO 列表，选择首项「多帧降噪」。此功能默认关闭，可独立于曝光页和 Wi-Fi 启用。改回 `mfnr=0` 并冷启动即可关闭。
+Set `mfnr=1` in `/setting/zvm/zvm.cfg` and cold-start the camera. Open ISO and select **Multi Frame NR** at the top. This option defaults to off and works independently of the Exposure and Wi-Fi switches. Set `mfnr=0` and cold-start again to disable it.
 
-机主在 2.03 上确认二级菜单 ISO 数值一致，JPEG 单张模式下高 ISO 拍摄会连拍 4 帧并合成一张照片。2.02 的 MFNR 仅通过离线验证。遇到未知 ISO 布局时插件保留原菜单。
+On firmware 2.03, the owner verified the ISO values and a four-frame composite in single-shot JPEG at high ISO. Firmware 2.02 has offline coverage only for MFNR. Unrecognized ISO layouts are left unchanged.
 
-> **已知取舍**：开启 `mfnr=1` 后，ISO 列表会切换为原厂带 MFNR 的 30 项 `Type24` 布局（ISO 100–51200），不再包含低扩展 ISO 50 / 64 / 80；改回 `mfnr=0` 冷启动即恢复原厂列表及扩展 ISO 50 / 64 / 80。
+> **Known trade-off**: Enabling `mfnr=1` switches the ISO list to Sony's native 30-item `Type24` layout (ISO 100–51200), which does not include the expanded low ISO 50 / 64 / 80 stops. Setting `mfnr=0` and cold-starting restores the stock list with ISO 50 / 64 / 80.
 
-### 📶 原生 5 GHz Wi-Fi（纯内存版）
+### 📶 Native 5 GHz Wi-Fi (In-Memory)
 
-ZV-E10 与一代 A7C 使用相同的无线硬件，固件内同样自带原生 2.4 / 5 GHz 频带菜单。开启 `wifi_5g=1` 后，插件仅在内存中启用原厂频带菜单和无线区域配置，无需修改 `/usr/lib/CautionConfig.so`，也无需写入三项 Backup 属性：
+The ZV-E10 shares the same wireless hardware as the original A7C and includes Sony’s hidden 2.4 / 5 GHz band menu. Enabling `wifi_5g=1` activates the band menu and wireless region profile purely in memory—without patching `/usr/lib/CautionConfig.so` on disk or writing the three Backup properties:
 
-- **实用场景**：可在网络菜单自由切换 **2.4 GHz / 5 GHz**，手机直连传图或连接 5 GHz 路由器远程拍摄的速度明显提升。
-- **按地区可配**：通过 `zvm.cfg` 中的 `wifi_b` / `wifi_c` 即可指定热点与路由器配置（默认 `2 / 22`，对应中国大陆实测配置），卸载插件即恢复原厂状态。
+- **Why it matters**: Switch between **2.4 GHz and 5 GHz** in the native network menu for noticeably faster phone transfers and 5 GHz router remote shooting.
+- **Configurable region profiles**: Set `wifi_b` (hotspot) and `wifi_c` (router) in `zvm.cfg` (defaults `2 / 22`, verified for mainland China). Uninstalling restores stock behavior immediately.
 
-## 近期更新
+## Recent updates
 
 **v0.4.0**
 
-- 📡 新增原生 **FTP 传输（`ftp=1`，默认关闭）**：零修改系统分区，按 A7C 原厂顺序接入网络菜单与纯净 2+3+3 子菜单，支持拍摄自动传图、回放一键传图及全按键自定义键入口（FW 2.03 实机验证通过）。
-- 🎛️ 全面按 A7C 原厂 6 行页规补齐并清理所有自定义键入口：照相左/右/下键曝光拆分为 1/2 两页、保留下键「柔肤效果」、补齐照相 REC 与电影左/右/下键的 AWB 锁定与 FTP，并移除网络组中不属于 ZV-E10 的多余项。
+- 📡 Added native **FTP Transfer (`ftp=1`, default off)** with zero system-partition writes: OEM A7C Network Tab layout with clean Wi-Fi-only 2+3+3 subpages, auto-transfer while shooting, one-button playback Custom Key upload, and full Custom Key shortcuts (live-verified on FW 2.03).
+- 🎛️ Normalized all Custom Key tables to strict OEM 6-row A7C ordering: split still Left/Right/Down Exposure into two pages, preserved **Soft Skin Effect** on Down WB Page 2, added AWB Lock & FTP on still REC and movie Left/Right/Down, and removed unrelated foreign-model items from Network groups.
 
 <details>
-<summary>历史版本更新（v0.2.1 – v0.3.5）</summary>
+<summary>Older releases (v0.2.1 – v0.3.5)</summary>
 
 **v0.3.5**
 
-- 🔒 新增原厂 **白平衡锁定（`awb_lock=1`）** 完整解锁：启用底层 `AWB_LOCK_SUPPORT()`、在 Tab 1 美肤页追加原厂 **快门 AWB 锁定**（支持「快门半路向下 / 连拍 / 关」及「我的菜单」保存），并在原厂照相自定义键（C1 / 删除键 / 中央键 / 镜头对焦保持键 / 左键 / 右键）中恢复 **AWB 锁定保持 / 切换**（可与 `ZV-E10-Custom-LUT v0.6.2+` 变焦拨杆原生联动）。
-- 🎛️ 为 `exposure=1` 补齐原厂快捷键项：在照相自定义键（C1 / 删除键 / 中央键 / 镜头对焦保持键）与照相 Fn 菜单（12 格）的曝光分组中恢复 **ISO AUTO 最小快门速度**。
+- 🔒 Added native **AWB Lock (`awb_lock=1`)**: enables `AWB_LOCK_SUPPORT()`, appends Sony's native **Shut. AWB Lock** (`Shut. Halfway Down / Cont. Shooting / Off`, with My Menu support) to the Tab 1 Soft Skin page, and restores **AWB Lock Hold / Toggle** in still Custom Keys (C1 / Delete / Center / Lens Focus Hold / Left / Right). Works natively with `ZV-E10-Custom-LUT v0.6.2+` Zoom Lever shortcuts.
+- 🎛️ Completed `exposure=1` shortcuts: restores Sony's native **ISO AUTO Min. SS** in still Custom Keys (C1 / Delete / Center / Lens Focus Hold) and all 12 still Fn Menu slots.
 
 **v0.3.4**
 
-- ⚡ 优化开启 **多帧降噪（`mfnr=1`）** 后冷启动首次翻阅 6/12 曝光页的流畅度：改为零系统调用识别 ISO 视图模块，消除首次打开 ISO 菜单前翻页的轻微卡顿。
+- ⚡ Improved menu smoothness on the 6/12 Exposure page after cold boot when **Multi Frame NR (`mfnr=1`)** is enabled: replaced lazy `/proc/self/maps` lookup with zero-syscall return-address detection to eliminate paging stutter before the ISO menu is opened.
 
 **v0.3.3**
 
-- 🎛️ 恢复 **多帧降噪（`mfnr=1`）** 原厂双栏二级界面（与 A6400 一致）：左栏精简为 11 项 ISO（`Auto / 100–51200`），再按右键可切至右栏选择降噪效果「标准 / 高（Standard / High）」。
-- 💾 补齐降噪等级持久化与 `51200` 双向映射，选择「高（High）」退出回取景再重新进入 ISO 菜单后正常保持，同时不影响普通 ISO 40000 / 51200 与 ISO AUTO 上下限（100–51200）。
+- 🎛️ Restored Sony's native dual-column **Multi Frame NR (`mfnr=1`)** submenu (matching A6400): left column shows the 11 ISO stops (`Auto / 100–51200`), and pressing Right again selects **NR Effect (`Standard / High`)** in the right column.
+- 💾 Enabled NR Effect persistence and `51200` bidirectional mapping so `High` stays selected when reopening ISO, without affecting normal ISO 40000 / 51200 or ISO AUTO Min/Max (100–51200).
 
 **v0.3.2**
 
-- 🛠️ 修复 **多帧降噪（`mfnr=1`）** 二级菜单内左右与底部 ISO 数值错位及顺序异常：将 MFNR 子表同步切换为原厂 22 项有序 `Type14` 表（`Auto / 100 / 200 / ... / 51200`），并将多帧降噪底部显示调用点与 ISO AUTO 上下限入口彻底分离，实现 **ISO AUTO（100–51200）** 与 **多帧降噪** 双边完全对齐。
+- 🛠️ Fixed left/bottom ISO mismatch and out-of-order entries inside the **Multi Frame NR (`mfnr=1`)** submenu: switched MFNR children to the native 22-item ordered `Type14` table (`Auto / 100 / 200 / ... / 51200`) and kept the MFNR bottom-display anchor (`0x251e90`) separate from ISO AUTO range anchors so both **ISO AUTO (100–51200)** and **Multi Frame NR** stay fully aligned.
 
 **v0.3.1**
 
-- 🛠️ 修复开启 **多帧降噪（`mfnr=1`）** 后，ISO AUTO 右键上下限异常显示至 409600 及左右 ISO 数值错位的问题：改用原厂 30 项 `Type24` ISO 列表并精准重定向 ISO AUTO 上下限入口，恢复原厂 **100–51200** 范围与流畅滚动。
+- 🛠️ Fixed ISO AUTO Min/Max range showing up to 409600 and left/bottom ISO mismatch when **Multi Frame NR (`mfnr=1`)** is enabled: switched to the native 30-item `Type24` ISO list and redirected ISO AUTO range anchors to restore the stock **100–51200** range with smooth scrolling.
 
 **v0.3.0**
 
-- 🌙 新增原生 **多帧降噪（Multi Frame NR / MFNR）** 解锁（`mfnr=1`，默认关闭），将原厂多帧降噪恢复到 ISO 列表首项（与 A6400 一致），支持高 ISO JPEG 四帧连拍机内合成。
-- 🛡️ 保留原厂 Caution 互斥保护（RAW / RAW+JPEG 自动灰显），与两页曝光菜单、5 GHz Wi-Fi 及自定义 LUT 插件互不干扰。
+- 🌙 Added native **Multi Frame NR (MFNR)** unlock (`mfnr=1`, default off), restoring Sony's native Multi Frame NR entry to the top of the ISO list (matching A6400 layout) with 4-frame high-ISO JPEG compositing.
+- 🛡️ Preserves native Caution guards (automatically greyed out in RAW / RAW+JPEG) and works cleanly alongside two-page Exposure, 5 GHz Wi-Fi, and ZV-E10-Custom-LUT.
 
 **v0.2.2**
 
-- 📌 ISO AUTO 最小快门可添加到「我的菜单」，关机或拔电池冷启动后仍可使用。
-- 🎛️ 改善「添加项目」的光标恢复，重新进入时会回到有效的上次位置。
-- 🧾 精简运行日志，只记录校验和补丁失败。
+- 📌 My Menu keeps ISO AUTO Min. SS shortcuts after power cycles, including a cold boot after battery removal.
+- 🎛️ Improved saved highlight restoration when reopening My Menu → Add Item.
+- 🧾 Runtime logs report validation and patch failures.
 
 **v0.2.1**
 
-- 🛠️ 修复曝光扩页后进入「我的菜单 → 添加项目」可能卡死重启的问题。有效的光标位置会恢复，越界时回到安全位置。
-- 📋 曝光菜单节点初始化完成后，可在后续菜单查询时装配完整的两页布局。
+- 🛠️ Fixed a crash when opening My Menu → Add Item after expanding the Exposure menu. Valid saved selections are restored, and out-of-range selections return to a valid item.
+- 📋 The two-page Exposure layout can initialize on a later menu lookup once the menu nodes are ready.
 
 </details>
 
-## 快速开始
+## Getting Started
 
-首次修改相机前，建议先用 [zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit) 备份一次完整 eMMC（用户区与 B0/B1）并核对哈希；同一台相机只需备份一次，后续升级或安装其他插件直接复用，无需重复备份。
+Before modifying the camera for the first time, use [zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit) to make one full raw eMMC backup (user area and B0/B1) and verify the hashes. One backup per camera is enough—subsequent upgrades or other plugins can reuse it without backing up again.
 
-1. **准备环境**：按 [CONTRIBUTING.md](CONTRIBUTING.md) 构建或准备预编译产物。macOS 用户如未安装开发工具，请先运行 `xcode-select --install`（提供 `git`）和 `brew install libusb`。
-2. **连接并检测**：先确保本地 [zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit) 已 `git pull` 到最新 `main`（支持 `/setting/zv*/` 快速上传 `upload-file`，否则会退回慢速逐段写入），再建立 `ready` 服务会话，执行检测并保留原始备份：
+1. **Prepare host tools**: Build or verify the payload per [CONTRIBUTING.md](CONTRIBUTING.md). On macOS without developer tools, install `xcode-select --install` (provides `git`) and `brew install libusb` first.
+2. **Connect & detect**: First `git pull` your local [zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit) to the latest `main` (required for fast `/setting/zv*/` `upload-file`; older builds fall back to slow shell chunking), then start a `ready` service session and run preflight detection (keep your original backups):
    ```sh
    python -B tools/install.py detect --session-dir SESSION --toolkit-client CLIENT
    ```
-3. **选择功能并安装**：复制 `zvm.cfg.example`，按需将 `exposure`、`awb_lock`、`ftp`、`mfnr`、`wifi_5g` 设为 `1`（启用 `ftp=1` 时先用 `tools/extract_ftp_libs.py` 本地提取 A7C 2.03 双库并在安装时附加 `--ftp-libs-dir`），在机主授权的可写会话中执行安装：
+3. **Configure & install**: Copy `zvm.cfg.example`, choose `exposure=1`, `awb_lock=1`, `ftp=1`, `mfnr=1`, or `wifi_5g=1` independently (when enabling `ftp=1`, extract the two A7C 2.03 libraries locally with `tools/extract_ftp_libs.py` and pass `--ftp-libs-dir`), and install using an owner-authorized writable session:
    ```sh
    python -B tools/install.py install --session-dir SESSION --toolkit-client CLIENT --config zvm.cfg
    ```
-4. **冷启动验收**：正常关闭服务会话，拔掉 USB 并**抠电池冷启动**（避免 WBI 暖启动跳过 preload）。可按[实机核对清单](docs/first-test.zh-CN.md)和 `/tmp/zvm_mod.log` 确认状态。
-5. **卸载**：使用同样的会话参数执行 `uninstall`，即可移除本项目的 preload 行并恢复原厂。
+4. **Cold boot & verify**: Close the service session cleanly, unplug USB, and **remove the battery to cold-boot** (so warm-boot WBI does not bypass preload). Check the [verification checklist](docs/first-test.zh-CN.md) and `/tmp/zvm_mod.log`.
+5. **Uninstall**: Run `uninstall` with the same session arguments to remove this plugin’s preload line.
 
-## 支持固件
+## Supported Firmware
 
-| 固件版本 | 系统标识 | 安装会话后端 |
+| Firmware | Version ID | Session backend |
 | --- | --- | --- |
 | **2.02** | `30110_05.2025031501` | `terminal` |
 | **2.03** | `30110_06.2026060501` | `jiritsu` |
 
-## 特性与安全
+## Safety & Design
 
-- 全新安装若未提供自定义配置，曝光页、白平衡锁定和 Wi-Fi 默认开启，MFNR 默认关闭。示例配置的各项功能均关闭。
-- **零改原厂固件与 Backup**：日常安装只写入 `/setting/zvm/` 并在 `/etc/ld.so.preload` 追加一行；不重挂 `/usr` 为可写，不改原厂系统库和 Backup 属性。
-- **多插件共存**：卸载时仅移除本项目在 `/etc/ld.so.preload` 中的独占行，与 [ZV-E10-Custom-LUT](https://github.com/dino2048/ZV-E10-Custom-LUT) 完全互不干扰。
+- Without a custom configuration, a fresh install enables Exposure, AWB Lock, and Wi-Fi and leaves MFNR off. The example configuration disables all features.
+- **Zero `/usr` or Backup writes**: Standard installation only writes under `/setting/zvm/` and appends one line to `/etc/ld.so.preload`—no `/usr` remounts, no system-library patching, and no Backup writes.
+- **Clean coexistence**: Uninstalling removes only this plugin’s dedicated preload line and leaves [ZV-E10-Custom-LUT](https://github.com/dino2048/ZV-E10-Custom-LUT) untouched.
 
-## 从旧版 5 GHz 补丁迁移
+## Migrating from the Legacy 5 GHz Patch
 
-如果你之前安装过直接修改 `/usr/lib/CautionConfig.so` 和 Backup 的[旧版 5 GHz 项目](https://github.com/dino2048/ZV-E10-5GHz-WiFi-Unlock)，运行 `detect` 时安装器会自动提示检测到旧版修改。
+If your camera was previously modified with the [legacy 5 GHz project](https://github.com/dino2048/ZV-E10-5GHz-WiFi-Unlock) (which patched `/usr/lib/CautionConfig.so` and Backup directly), `detect` will report the legacy state.
 
-如需先彻底还原回原厂再切到纯内存版，可使用独立的 `restore-legacy-5g` 命令（需要明确确认 `--confirm-legacy-restore`、本机改动前的三项 Backup 原值，以及旧版项目的 `tools/restore.arm`；该迁移步骤会临时将 `/usr` 重挂为可写并在恢复原厂哈希后切回只读）。详细步骤见[运行机制与旧版迁移](docs/technical.zh-CN.md)。
+To revert cleanly to stock before switching to the in-memory plugin, run the separate `restore-legacy-5g` command with `--confirm-legacy-restore`, your camera’s three original factory Backup values, and `tools/restore.arm` from the legacy repository (this migration step temporarily remounts `/usr` writable, restores the factory library hash, and remounts read-only). See [architecture and migration notes](docs/technical.zh-CN.md) for details.
 
-## 参考与致谢
+## References & Acknowledgements
 
-- [Shangjin-Xiao/zv1-minss-ftp-unlock-notes](https://github.com/Shangjin-Xiao/zv1-minss-ftp-unlock-notes)：Sony ZV-1 的 ISO AUTO 最小快门速度（Min. SS）解锁研究参考。
-- [ZAKE-Z/sony-zv1-ftp-unlock](https://github.com/ZAKE-Z/sony-zv1-ftp-unlock)：Sony ZV-1 的原生 FTP 传输解锁研究启发（本项目结合 ZV-E10 2.02/2.03 的 `LD_PRELOAD` 纯内存架构与 `/setting/` 侧载方案重新设计实现）。
+- [Shangjin-Xiao/zv1-minss-ftp-unlock-notes](https://github.com/Shangjin-Xiao/zv1-minss-ftp-unlock-notes): reference research on unlocking Sony’s native ISO AUTO Min. SS menu on the ZV-1.
+- [ZAKE-Z/sony-zv1-ftp-unlock](https://github.com/ZAKE-Z/sony-zv1-ftp-unlock): community ZV-1 native FTP unlock research that inspired our FTP investigation (redesigned here around ZV-E10 2.02/2.03's zero-system-write `LD_PRELOAD` and `/setting/` sideloading architecture).
 
-## 相关文档与许可
+## Documentation & License
 
-- [运行机制与旧版迁移](docs/technical.zh-CN.md) · [实机核对清单](docs/first-test.zh-CN.md) · [构建与测试](CONTRIBUTING.md)
-- 配套项目：[zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit) · [ZV-E10-Custom-LUT](https://github.com/dino2048/ZV-E10-Custom-LUT) · [旧版 5 GHz 项目](https://github.com/dino2048/ZV-E10-5GHz-WiFi-Unlock)
-- 采用 [GPL-3.0](LICENSE) 许可证。
+- [Architecture & migration (zh-CN)](docs/technical.zh-CN.md) · [Verification checklist (zh-CN)](docs/first-test.zh-CN.md) · [Build & test](CONTRIBUTING.md)
+- Companion projects: [zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit) · [ZV-E10-Custom-LUT](https://github.com/dino2048/ZV-E10-Custom-LUT) · [Legacy 5 GHz project](https://github.com/dino2048/ZV-E10-5GHz-WiFi-Unlock)
+- Licensed under [GPL-3.0](LICENSE).
