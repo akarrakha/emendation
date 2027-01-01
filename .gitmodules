@@ -1,0 +1,6 @@
+[submodule "zv-e10-toolkit"]
+	path = toolkit/atoolkit
+	url = https://github.com/akarrakha/zv-e10-toolkit
+[submodule "toolkit"]
+	path = toolkit
+	url = https://github.com/akarrakha/zv-e10-toolkit
