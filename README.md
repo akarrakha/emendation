@@ -1,6 +1,6 @@
 <h1 align="center">📸 ZV-E10 Mods</h1>
 
-<p align="center"><a href="README.md">中文</a> · English</p>
+<p align="center"><a href="README.zh-CN.md">中文</a> · English</p>
 
 <p align="center">
   <strong>Native feature unlocks for the first-generation Sony ZV-E10</strong><br>
