@@ -14,7 +14,7 @@ Use directories containing the following files from an existing backup and keep 
 | Argument | Files |
 | --- | --- |
 | `MINSS` | `CautionConfig.so`, `libObj.so`, `viewUnified7.so` |
-| `VIEWS` | `viewUnified2.so`, `viewUnified4.so` |
+| `VIEWS` | `viewUnified2.so`, `viewUnified4.so`, 'viewUnified6.so' |
 | `WLAN` | `libbackup.so`, `libWlanResource.so` |
 
 The library files come from `/lib` in the backed-up `nflasha15` ext2 image. Extract them by filesystem path. The firmware checker verifies complete SHA-256 hashes and checks both factory and legacy `CautionConfig.so` forms. The Unicorn replay runs the built ARM library and selected original functions, installs the relevant PLT relocations, and models syscalls and the Backup service response.
