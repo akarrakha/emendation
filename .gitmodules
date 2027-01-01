@@ -7,3 +7,6 @@
 [submodule "tools/fwtool.py"]
 	path = tools/fwtool.py
 	url = https://github.com/DavidBuchanan314/fwtool.py
+[submodule "extensions/extended"]
+	path = extensions/extended
+	url = https://github.com/akarrakha/emn-extended
