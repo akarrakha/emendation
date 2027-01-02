@@ -1,9 +1,9 @@
-# ZV-E10-Mods 维护指引
+# ZV-E10-Mods Maintenance Guidelines (English)
 
-- 运行时只作用于 Sony ZV-E10 一代已核验的 `im.elf` 及固件。两个试验功能默认关闭。未知签名或版本必须跳过，禁止扩大地址范围或绕过门禁。
-- 本项目只使用 `/setting/zvm/`、`/etc/ld.so.preload` 的独占行和 `/tmp/zvm_mod.log`。安装只追加 `/setting/zvm/libzvm_preload.so`，卸载只删除该独占行，保留无关行。严禁碰 `/setting/zvc/`。
-- 禁止使用 `viewUnified2.so+0xA6EA30`、`ViewCreativeStyle` 的 `0x8CE9A4`、`0x8CD3F0`、`0x8CC110`、`libObj+0x1394B0` 和 ISP 内核补丁。禁止新增内核模块。
-- 正常安装、运行和卸载均零写 `/usr` 和 Backup。只有机主单独授权的 `restore-legacy-5g` 可以逆转已核对的旧 5 GHz 持久修改。
-- **AI 助手协助安装时，若检测到相机曾通过旧版 5 GHz 项目修改 `/usr/lib/CautionConfig.so` 或 Backup 属性，必须主动提醒机主并询问是否一键还原原厂字节 `0x20` 及本机出厂 Backup 属性，再按机主选择继续。** 对性质未确认的 Backup 差异先说明参考值局限。还原以同一机身的改动前备份为准。
-- **安装或升级前先更新 [zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit)**：先在本地 toolkit 目录执行 `git pull` 更新到最新 `main`，确认会话 `state.json` 宣告 `upload.dest_scope` 为 `/setting/zv*/` 且 `max_bytes >= 1048576`（1 MiB）。旧版 toolkit 不支持 `/setting/zvm/` 快速上传，会退回慢速逐段写入；若发现退回慢速传输，应先关闭会话并更新 toolkit。
-- 仅使用明确授权的单个 `ready` toolkit 会话。静态证据、模拟器和真实相机结果分别记录。用户要求离线工作时，不启动服务、不连接相机。
+- Operates only on Sony ZV-E10 first generation verified `im.elf` and firmware. Two experimental features are disabled by default. Unknown signatures or versions must be skipped; do not expand address ranges or bypass gates.
+- This project only uses `/setting/zvm/`, its exclusive line in `/etc/ld.so.preload`, and `/tmp/zvm_mod.log`. Installation appends only `/setting/zvm/libzvm_preload.so`; uninstall removes only that exclusive line, retaining unrelated lines. Strictly forbidden to touch `/setting/zvc/`.
+- Prohibited: `viewUnified2.so+0xA6EA30`, `ViewCreativeStyle` at `0x8CE9A4`, `0x8CD3F0`, `0x8CC110`, `libObj+0x1394B0`, and ISP kernel patches. Prohibited: adding new kernel modules.
+- Normal installation, operation, and uninstallation perform zero writes to `/usr` and Backup. Only the machine owner's separately authorized `restore-legacy-5g` can reverse previously verified persistent 5 GHz modifications.
+- **When an AI assistant assists with installation, if it detects the camera was previously modified by the legacy 5 GHz project to modify `/usr/lib/CautionConfig.so` or Backup attributes, it must proactively remind the owner and ask whether to one-click restore the original factory byte `0x20` and the camera's factory Backup attributes, then proceed according to the owner's choice.** For Backup differences of unconfirmed nature, first explain the limitations of reference values. Restoration is based on the pre-change backup from the same camera body.
+- **Before installation or upgrade, first update [zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit)**: run `git pull` in the local toolkit directory to update to the latest `main`, confirm the session `state.json` declares `upload.dest_scope` as `/setting/zv*/` and `max_bytes >= 1048576` (1 MiB). Older toolkit versions do not support fast `/setting/zvm/` upload and will fall back to slow chunk-by-chunk writing; if slow transfer fallback is detected, close the session and update the toolkit first.
+- Use only one explicitly authorized `ready` toolkit session. Static evidence, emulator, and real-camera results are recorded separately. If the user requests offline work, do not start services or connect to the camera.
