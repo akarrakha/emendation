@@ -2,6 +2,8 @@
 
 Install native feature unlocks (Exposure menu, AWB Lock, FTP, MFNR, 5 GHz Wi-Fi) on Sony ZV-E10 first generation, firmware 2.02 or 2.03.
 
+> **⚠️ Not yet verified on real hardware.** The build compiles locally, but we have **not** successfully completed a real-camera install yet. The `Connected` / `ok` handshake was not actually achieved in testing — treat all camera-side steps as unverified until you confirm them yourself.
+
 ---
 
 ## Before you start
@@ -32,19 +34,11 @@ Adjust `--firmware` and `--backend` to match your camera:
 - 2.02: `--firmware 2.02 --backend terminal`
 - 2.03: `--firmware 2.03 --backend jiritsu`
 
-### "Hangs on authenticating" = likely connected
+### Camera connection
 
-If the server prints `Authenticating` and seems to hang, **that usually means it IS connected** — the camera is in service mode and the auth handshake is just slow. Keep the terminal open and wait for `ok` / `Connected`. Don't Ctrl+C unless it's been stuck for several minutes.
+The server will print `Looking for Sony devices` and `Switching to service mode`. If it prints `Authenticating` and stays there **without ever printing `Connected` or `ok`**, that usually means it IS connected — the camera is in service mode and the server is waiting for client commands. The `Connected` line may never appear. Keep the terminal open and proceed to Step 2 in another terminal; the client commands should still work.
 
-You should see something like:
-
-```
-Connected
-
-ok
-```
-
-Leave this terminal running. Open a second terminal for the install commands.
+Don't Ctrl+C unless client commands also fail to get a response.
 
 ---
 
@@ -120,7 +114,7 @@ Both `emendation` and extensions require a cold boot — warm boot can skip the 
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| Server hangs on `Authenticating` | Usually means it's connected | Wait for `ok` / `Connected`; don't interrupt |
+| `Authenticating` with no `Connected` / `ok` | Camera not actually connected | Check USB cable, camera power, USB mode |
 | `busybox failed: mkdir: can't create directory '/setting/zvc/.maintenance-lock': File exists` | Stale lock from aborted install | Remove it: `busybox rmdir /setting/zvc/.maintenance-lock` via toolkit client shell |
 | `Unexpected camera version` | Wrong `--firmware`/`--backend` | Match flags to your camera's FW (2.02/terminal or 2.03/jiritsu) |
 | `falling back to slow shell upload` | Old toolkit | `git pull` in `zv-e10-toolkit` first |
